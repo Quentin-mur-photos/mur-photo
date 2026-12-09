@@ -1,0 +1,64 @@
+# Mur photo interactif
+
+Les invités scannent un QR code, envoient leurs photos depuis leur téléphone, et elles apparaissent sur le mur projeté. Aucune application à installer pour les invités, aucune dépendance à installer sur le PC (hors Node.js).
+
+## Installation (une seule fois)
+
+1. Copier ce dossier `mur-photo` n'importe où sur le PC Windows.
+2. Fournir Node.js, au choix :
+   - **Sans installation (portable)** : sur https://nodejs.org/en/download choisir *Windows Binary (.zip)*, ouvrir le zip et copier **`node.exe`** dans le dossier `mur-photo`, à côté de `start.bat`. Cela marche aussi depuis une clé USB.
+   - **Ou installer** Node.js (version LTS) avec l'installateur.
+
+## Lancer
+
+Double-cliquer sur **`start.bat`**. Deux onglets s'ouvrent :
+
+- **Le mur** (`/wall`) : à mettre en plein écran sur le vidéoprojecteur (double-clic ou touche `F`).
+- **L'administration** (`/admin`) : à garder sur l'écran du PC (ou sur ton téléphone, avec le PIN).
+
+Au premier lancement, Windows demande d'autoriser Node.js dans le pare-feu : **autoriser** (réseaux privés *et* publics).
+
+## Le réseau Wi-Fi
+
+Les téléphones et le PC doivent être sur le même réseau. Trois solutions, de la plus sûre à la moins sûre :
+
+1. **Un petit routeur Wi-Fi** (type routeur de voyage) branché en Ethernet au PC, ou le Wi-Fi du lieu si les appareils peuvent communiquer entre eux. C'est la solution la plus fiable.
+2. **Le point d'accès mobile de Windows** : Paramètres → Réseau et Internet → Point d'accès mobile. Les téléphones se connectent au PC ; l'adresse est en général `192.168.137.1` (détectée automatiquement). Selon les cartes Wi-Fi, il peut exiger une connexion à partager : **à tester avant le jour J**.
+3. Le partage de connexion d'un téléphone, auquel se connectent le PC et les invités.
+
+Si le QR code affiche la mauvaise adresse, choisis la bonne dans l'administration (« Adresse donnée aux invités »).
+
+## Sans Wi-Fi commun : mode Internet
+
+Double-cliquer sur **`start-internet.bat`** à la place de `start.bat`. Le PC doit avoir internet. Le script télécharge `cloudflared` (une fois), lance le serveur et un tunnel gratuit, et met l'adresse publique dans le QR code. Les invités peuvent alors envoyer leurs photos en 4G/5G, sans se connecter au Wi-Fi du PC. L'adresse change à chaque lancement. Entrée dans la fenêtre = arrêt. **Change le PIN** avant d'utiliser ce mode.
+
+## Mises à jour automatiques
+
+Au lancement (`start.bat` ou `start-internet.bat`), le logiciel compare sa version à celle du dépôt GitHub et propose d'installer les nouveautés (installation automatique après 10 s). Il garde tes photos et tes réglages, et sauvegarde la version précédente.
+
+Double-clique sur **`mises-a-jour.bat`** pour : vérifier maintenant, **revenir à la version précédente**, **figer la version** (à faire la veille d'un événement) ou définir le dépôt. Les fichiers de lancement (`.bat`, `.ps1`) ne sont jamais mis à jour automatiquement.
+
+## Administration
+
+- **Validation** : avec la modération activée, chaque photo arrive dans « À valider ». Un clic pour l'afficher ou la refuser. « Tout valider » existe aussi.
+- **Thèmes** : Polaroïds, Diaporama, Mosaïque, Fête, 🍋 Dolce Vita (étendage italien et citrons), Rebond, Pluie de photos, Pellicule, Voyage spatial, BD pop-art. Changement en direct, sans recharger le mur.
+- **Animations rigolotes** : à chaque nouvelle photo, entrée au hasard parmi 7 animations, autocollants (couronne, lunettes, citron…) et pluie d'emojis. Désactivable dans les réglages.
+- **Réglages** : titre, sous-titre, durée d'affichage, QR code, prénoms, PIN.
+- **Export** : bouton « Exporter les photos (ZIP) » pour tout récupérer en fin de soirée.
+
+Depuis un autre appareil que le PC, l'administration demande le **PIN** (par défaut `1234`, à changer dans les réglages).
+
+## Quand une photo est validée
+
+Elle s'affiche en grand avec des confettis et le prénom de l'invité, puis rejoint le thème en cours.
+
+## Où sont les photos ?
+
+Dans `data/photos/`. Les réglages et la liste des photos sont dans `data/state.json`. Pour repartir de zéro, supprimer le dossier `data`.
+
+## Raccourcis sur le mur
+
+| Touche | Action |
+|---|---|
+| Double-clic / `F` | Plein écran |
+| Espace / → | Photo suivante |

@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mur photo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #111; color: #fff;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  body.idle { cursor: none; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #topshade { position: fixed; top: 0; left: 0; right: 0; height: 15vh; z-index: 40; pointer-events: none;
+    background: linear-gradient(rgba(0,0,0,.55), transparent); }
+
+  /* ---------- Titre + QR ---------- */
+  #head { position: fixed; top: 2vh; left: 2.4vw; z-index: 50; max-width: 62vw; text-shadow: 0 .2vh 1.4vh rgba(0,0,0,.6); }
+  #head h1 { font-size: 5vh; font-weight: 800; line-height: 1.1; }
+  #head p { font-size: 2.4vh; opacity: .92; margin-top: .6vh; }
+  #qrcard { position: fixed; right: 2vw; bottom: 3vh; z-index: 60; background: #fff; color: #241b3a; text-align: center;
+    border-radius: 2vh; padding: 1.4vh; box-shadow: 0 1vh 4vh rgba(0,0,0,.45);
+    transition: right .9s ease, bottom .9s ease, transform .9s ease; transform-origin: bottom right; }
+  #qrcard canvas { width: 17vh; height: 17vh; display: block; border-radius: 1vh; margin: 0 auto; }
+  #qrcard b { display: block; font-size: 1.9vh; margin-top: .8vh; }
+  #qrcard span { display: block; font-size: 1.55vh; color: #7a7391; margin-top: .2vh; }
+  #qrcard.hidden { display: none; }
+  body.empty #qrcard { right: 50%; bottom: 50%; transform: translate(50%, 50%) scale(1.9); transform-origin: center; }
+  #emptymsg { display: none; position: fixed; inset: 0; z-index: 55; align-items: center; justify-content: center;
+    font-size: 5vh; font-weight: 700; text-align: center; padding: 0 10vw; }
+  body.empty.noqr #emptymsg { display: flex; }
+  #hint { position: fixed; left: 1.5vw; bottom: 1.5vh; z-index: 70; font-size: 1.6vh; opacity: .75; background: rgba(0,0,0,.45);
+    padding: .6vh 1.2vh; border-radius: 1vh; transition: opacity 1.5s; }
+  #hint.gone { opacity: 0; }
+
+  /* ---------- Thème : diaporama ---------- */
+  .t-slideshow { background: #000; }
+  .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.3s; }
+  .slide.in { opacity: 1; }
+  .slide .bg { position: absolute; inset: -6%; background-size: cover; background-position: center; filter: blur(40px) brightness(.5); }
+  .slide .fg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: kb 10s ease-out forwards; }
+  @keyframes kb { from { transform: scale(1); } to { transform: scale(1.07); } }
+  .slide .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8vh 4vw 4vh; font-size: 3.4vh;
+    background: linear-gradient(transparent, rgba(0,0,0,.72)); text-shadow: 0 .2vh 1vh rgba(0,0,0,.8); }
+  .slide .cap b { font-weight: 800; margin-right: 1.2vw; }
+
+  /* ---------- Thème : polaroïds ---------- */
+  .t-polaroid { background:
+      repeating-linear-gradient(90deg, rgba(90,55,20,.07) 0 3px, transparent 3px 9px),
+      radial-gradient(circle at 30% 20%, #e9d4b1, #c9a679 62%, #a8814f); }
+  .pol { position: absolute; background: #fff; padding: 1.2vh 1.2vh 6.4vh; box-shadow: 0 1.2vh 3vh rgba(0,0,0,.42);
+    opacity: 0; transition: transform 1.1s cubic-bezier(.2,.9,.3,1.12), opacity .8s; }
+  .pol img { display: block; width: 100%; aspect-ratio: 1 / 1.05; object-fit: cover; background: #ddd; }
+  .pol .n { position: absolute; left: 0; right: 0; bottom: 1.4vh; text-align: center; color: #3a3350; font-size: 2.6vh;
+    font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1.2vh; }
+
+  /* ---------- Thème : mosaïque ---------- */
+  .t-mosaic { background: #120a24; }
+  .grid { position: absolute; inset: 0; display: grid; gap: .7vh; padding: .7vh; }
+  .tile { position: relative; overflow: hidden; background: #241a3d; border-radius: .9vh; }
+  .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: pop .9s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: scale(1.3); } to { opacity: 1; transform: scale(1); } }
+
+  /* ---------- Thème : fête ---------- */
+  @property --a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+  .t-party { background: linear-gradient(135deg, #1b0b3a, #4a0b66, #0b2e6b, #1b0b3a); background-size: 300% 300%; animation: bgmove 16s ease infinite; }
+  @keyframes bgmove { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .balloon { position: absolute; bottom: -14vh; font-size: var(--s); animation: rise var(--d) linear infinite; animation-delay: var(--dl); opacity: .92; }
+  @keyframes rise { to { transform: translateY(-135vh) rotate(var(--r)); } }
+  .conf { position: absolute; top: -4vh; width: 1vh; height: 2vh; animation: fall var(--d) linear infinite; animation-delay: var(--dl); }
+  @keyframes fall { to { transform: translateY(112vh) rotate(720deg); } }
+  .pwrap { position: absolute; left: 50%; top: 54%; display: flex; flex-direction: column; align-items: center; gap: 2vh; transform: translate(-50%, -50%); }
+  .pwrap.e0 { animation: e0 .9s cubic-bezier(.2,1,.3,1) both; }
+  .pwrap.e1 { animation: e1 .9s cubic-bezier(.2,1,.3,1) both; }
+  .pwrap.e2 { animation: e2 .9s cubic-bezier(.2,1,.3,1) both; }
+  .pwrap.out { animation: pout .8s ease-in forwards; }
+  @keyframes e0 { from { opacity: 0; transform: translate(-50%,-50%) scale(.2) rotate(-25deg); } to { opacity: 1; transform: translate(-50%,-50%); } }
+  @keyframes e1 { from { opacity: 0; transform: translate(-170%,-50%) rotate(-14deg); } to { opacity: 1; transform: translate(-50%,-50%); } }
+  @keyframes e2 { from { opacity: 0; transform: translate(-50%,-50%) scale(.6) rotate(18deg); } to { opacity: 1; transform: translate(-50%,-50%); } }
+  @keyframes pout { to { opacity: 0; transform: translate(-50%,-50%) scale(.85); } }
+  .pframe { padding: 1vh; border-radius: 2vh; background: conic-gradient(from var(--a), #ff3d9a, #ffd23d, #3dffb0, #3db7ff, #b13dff, #ff3d9a);
+    animation: spin 4s linear infinite; box-shadow: 0 0 5vh rgba(255,61,154,.55); }
+  @keyframes spin { to { --a: 360deg; } }
+  .pframe img { display: block; max-width: 68vw; max-height: 60vh; border-radius: 1.3vh; }
+  .pname { font-size: 3.6vh; font-weight: 800; padding: 1vh 3vh; border-radius: 5vh; background: linear-gradient(90deg, #ff3d9a, #ffb13d); box-shadow: 0 .6vh 2vh rgba(0,0,0,.4); }
+  .pcap { font-size: 2.7vh; text-shadow: 0 .2vh 1vh rgba(0,0,0,.7); max-width: 70vw; text-align: center; }
+
+
+  /* ---------- Thème : Dolce Vita (citrons) ---------- */
+  .t-dolce { background: radial-gradient(circle at 85% 8%, #fffbe0 0, #ffe98a 28%, #ffd34d 70%, #f6bd2a 100%); }
+  body[data-theme="dolce"] #head { color: #7a4b00; text-shadow: 0 .25vh 0 rgba(255,255,255,.6); }
+  body[data-theme="dolce"] #topshade { display: none; }
+  .dvbg { position: absolute; inset: 0; overflow: hidden; }
+  .lem { position: absolute; top: -12vh; font-size: var(--s); line-height: 1; animation: lfall var(--d) linear infinite; animation-delay: var(--dl); opacity: .92; }
+  @keyframes lfall { from { transform: translateY(0) rotate(0); } to { transform: translateY(128vh) rotate(360deg); } }
+  .dvtiles { position: absolute; left: 0; right: 0; bottom: 0; height: 7vh; border-top: .9vh solid #f2b705;
+    background: radial-gradient(circle, #f2c200 0 13%, transparent 14%), conic-gradient(from 45deg, #1e5aa8 0 25%, #fff 0 50%, #1e5aa8 0 75%, #fff 0);
+    background-size: 7vh 7vh, 7vh 7vh; }
+  .dvlabel { position: absolute; left: 50%; bottom: 1.1vh; transform: translateX(-50%); padding: .4vh 3vh; border-radius: 5vh; white-space: nowrap;
+    background: #fff9dc; border: .45vh solid #f2b705; color: #b36b00; font: italic 700 3.6vh Georgia, "Times New Roman", serif; box-shadow: 0 .4vh 1.2vh rgba(0,0,0,.25); }
+  .dvbr { position: absolute; top: -2.5vh; right: 1.5vw; font-size: 9vh; line-height: 1; letter-spacing: -.5vh; transform-origin: 95% 0; animation: dvsway 5s ease-in-out infinite alternate; }
+  .dvrope { position: absolute; inset: 0; pointer-events: none; }
+  .dvs { position: absolute; z-index: 5; animation: dvdrop 1.1s cubic-bezier(.3,.8,.4,1) both; }
+  .dvs.fall { animation: dvfall .9s ease-in forwards; }
+  .dv { position: relative; transform-origin: 50% 0; background: #fff; padding: 1.1vh 1.1vh 4.2vh; box-shadow: 0 1.2vh 2.6vh rgba(120,70,0,.4);
+    animation: dvsway 3.6s ease-in-out infinite alternate; }
+  .dv img { display: block; width: 100%; object-fit: cover; background: #f4e7b0; }
+  .dv .n { position: absolute; left: 0; right: 4.5vh; bottom: .9vh; text-align: center; color: #7a4b00; font: 700 2.4vh "Segoe Script", "Brush Script MT", cursive;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1vh; }
+  .dv .lm { position: absolute; right: -1.4vh; bottom: -1.8vh; font-size: 5vh; line-height: 1; transform: rotate(-14deg); filter: drop-shadow(0 .4vh .5vh rgba(0,0,0,.3)); }
+  .peg { position: absolute; z-index: 3; left: 50%; top: -.4vh; width: 1.5vh; height: 4.2vh; margin-left: -.75vh; border-radius: .5vh;
+    background: linear-gradient(90deg, #d9a35b, #b8793a 60%, #d9a35b); box-shadow: 0 .3vh .6vh rgba(0,0,0,.35); }
+  @keyframes dvdrop { 0% { transform: translateY(-70vh) rotate(10deg); opacity: 0; } 30% { opacity: 1; } 60% { transform: translateY(2vh) rotate(-3deg); }
+    80% { transform: translateY(-1vh) rotate(1.5deg); } 100% { transform: none; opacity: 1; } }
+  @keyframes dvfall { to { transform: translateY(110vh) rotate(24deg); opacity: 0; } }
+  @keyframes dvsway { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
+
+
+  /* ---------- Cartes mobiles (Rebond + Pluie) ---------- */
+  .bn { position: absolute; left: 0; top: 0; background: #fff; padding: .9vh .9vh 3.4vh; border-radius: 1.2vh; box-shadow: 0 1vh 3vh rgba(0,0,0,.45); will-change: transform; }
+  .bn img { display: block; width: 100%; object-fit: cover; border-radius: .6vh; background: #ddd; }
+  .bn .n { position: absolute; left: 0; right: 0; bottom: .7vh; text-align: center; font-size: 2vh; font-weight: 800; color: #3a3350; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1vh; }
+  .t-bounce { background: radial-gradient(circle at 50% 40%, #2b5876, #4e4376 60%, #1a1030); }
+
+  /* ---------- Thème : pluie de photos ---------- */
+  .t-rain { background: linear-gradient(#5db9ff, #bfe9ff 62%, #fbf2c4); }
+  body[data-theme="rain"] #head { color: #0b3a63; text-shadow: 0 .2vh 1vh rgba(255,255,255,.8); }
+  body[data-theme="rain"] #topshade, body[data-theme="comic"] #topshade { display: none; }
+  .cloud { position: absolute; left: -22vh; font-size: 15vh; line-height: 1; opacity: .95; animation: cdrift var(--d) linear infinite; animation-delay: var(--dl); }
+  @keyframes cdrift { to { transform: translateX(150vw); } }
+
+  /* ---------- Thème : pellicule ---------- */
+  .t-film { background: #0d0d0f; }
+  .fwrap { position: absolute; inset: -12%; display: flex; flex-direction: column; justify-content: center; gap: 3vh; transform: rotate(-5deg); }
+  .fstrip { position: relative; height: 34vh; background: #161616; overflow: hidden; box-shadow: 0 0 4vh rgba(0,0,0,.8); }
+  .ftrack { position: relative; height: 100%; display: flex; align-items: center; width: max-content; will-change: transform; animation: fscroll var(--dur) linear infinite; }
+  .fstrip.rev .ftrack { animation-direction: reverse; }
+  @keyframes fscroll { to { transform: translateX(-50%); } }
+  .ftrack::before, .ftrack::after { content: ""; position: absolute; left: 0; right: 0; height: 1.8vh;
+    background: repeating-linear-gradient(90deg, transparent 0 1.2vh, #d9d4c5 1.2vh 2.9vh, transparent 2.9vh 4.1vh); opacity: .9; }
+  .ftrack::before { top: .9vh; } .ftrack::after { bottom: .9vh; }
+  .ff { position: relative; flex: none; height: 26vh; width: 36vh; margin-right: 1.6vh; background: #000; overflow: hidden; border-radius: .4vh; }
+  .ff img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ff .fn { position: absolute; left: 0; right: 0; bottom: 0; padding: 2vh 1vh .6vh; font-size: 2vh; font-weight: 800; text-align: center; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+
+  /* ---------- Thème : voyage spatial ---------- */
+  .t-space { background: radial-gradient(ellipse at 50% 50%, #12183f 0%, #05071a 60%, #010208 100%); perspective: 900px; perspective-origin: 50% 50%; }
+  .stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: #fff; }
+  .sp { position: absolute; left: 50%; top: 50%; background: #fff; padding: .7vh .7vh 3vh; border-radius: .8vh; box-shadow: 0 0 5vh rgba(120,160,255,.55); will-change: transform, opacity; }
+  .sp img { display: block; width: 100%; object-fit: cover; background: #223; }
+  .sp .n { position: absolute; left: 0; right: 0; bottom: .5vh; text-align: center; font-weight: 800; font-size: 1.9vh; color: #2a2a4a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 .8vh; }
+
+  /* ---------- Thème : BD pop-art ---------- */
+  .t-comic { background-color: #ffd93b; background-image: radial-gradient(circle, rgba(255,70,120,.55) 22%, transparent 23%); background-size: 3.2vh 3.2vh; }
+  body[data-theme="comic"] #head h1 { color: #fff; -webkit-text-stroke: .35vh #111; paint-order: stroke fill; text-shadow: .5vh .5vh 0 #111; }
+  body[data-theme="comic"] #head p { color: #111; font-weight: 700; text-shadow: none; }
+  .cwrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: cin .7s cubic-bezier(.2,1.4,.4,1) both; }
+  .cwrap.out { animation: cout .6s ease-in forwards; }
+  @keyframes cin { from { transform: scale(.2) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes cout { to { transform: scale(1.4) rotate(12deg); opacity: 0; } }
+  .cburst { position: absolute; width: 98vh; height: 98vh; background: #ff3d54; animation: cspin 16s linear infinite; }
+  .cburst.b2 { width: 88vh; height: 88vh; background: #ffe14d; animation-direction: reverse; }
+  @keyframes cspin { to { transform: rotate(360deg); } }
+  .cframe { position: relative; border: 1.1vh solid #111; background: #fff; box-shadow: 1.5vh 1.5vh 0 #111; transform: rotate(-3deg); }
+  .cframe img { display: block; max-width: 60vw; max-height: 56vh; }
+  .cword { position: absolute; top: 7vh; right: 13vw; font: 900 12vh Impact, "Arial Black", sans-serif; color: #fff; -webkit-text-stroke: .6vh #111; paint-order: stroke fill;
+    text-shadow: .8vh .8vh 0 #111; transform: rotate(10deg); animation: cwob 1.4s ease-in-out infinite alternate; }
+  @keyframes cwob { from { transform: rotate(6deg) scale(1); } to { transform: rotate(14deg) scale(1.08); } }
+  .cbub { position: absolute; left: 11vw; bottom: 9vh; max-width: 40vw; padding: 1.4vh 3vh; background: #fff; border: .5vh solid #111; border-radius: 4vh; font: 800 3.4vh "Comic Sans MS", "Bangers", cursive, sans-serif; color: #111; }
+  .cbub::after { content: ""; position: absolute; right: 4vh; bottom: -3.4vh; border: 1.6vh solid transparent; border-top: 2.8vh solid #111; border-bottom: 0; }
+
+  /* ---------- Nouvelle photo (tous thèmes) ---------- */
+  #hero { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;
+    background: rgba(10,5,25,.8); backdrop-filter: blur(8px); perspective: 1400px; padding-top: 10vh; }
+  #hero.on { display: flex; animation: fadein .5s; }
+  #hero.on.bye { animation: fadeout .6s ease-in forwards; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeout { to { opacity: 0; } }
+  #hero .card { position: relative; background: #fff; padding: 1.6vh 1.6vh 6.4vh; box-shadow: 0 3vh 10vh rgba(0,0,0,.65); transform: rotate(-2deg); }
+  #hero.on .card { animation-name: var(--hin), wig; animation-duration: 1.2s, 2.6s; animation-timing-function: cubic-bezier(.2,1.1,.3,1), ease-in-out;
+    animation-delay: 0s, 1.3s; animation-iteration-count: 1, infinite; animation-fill-mode: both, none; }
+  #hero.on.bye .card { animation: hout .7s ease-in forwards; }
+  #hero.v0 { --hin: hin0; } #hero.v1 { --hin: hin1; } #hero.v2 { --hin: hin2; } #hero.v3 { --hin: hin3; }
+  #hero.v4 { --hin: hin4; } #hero.v5 { --hin: hin5; } #hero.v6 { --hin: hin6; }
+  @keyframes wig { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) scale(1.02); } }
+  @keyframes hin0 { from { opacity: 0; transform: scale(.3) rotate(-14deg); } to { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin1 { from { opacity: 0; transform: scale(.05) rotate(-900deg); } to { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin2 { 0% { opacity: 1; transform: translateY(-110vh) rotate(-2deg); } 55% { transform: translateY(0) rotate(-2deg); } 70% { transform: translateY(-9vh) rotate(-2deg); }
+    85% { transform: translateY(0) rotate(-2deg); } 93% { transform: translateY(-3vh) rotate(-2deg); } 100% { opacity: 1; transform: translateY(0) rotate(-2deg); } }
+  @keyframes hin3 { from { opacity: 0; transform: rotateY(-100deg) scale(.7); } to { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin4 { 0% { opacity: 0; transform: scale(3) rotate(10deg); } 60% { opacity: 1; transform: scale(.92) rotate(-5deg); } 100% { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin5 { 0% { opacity: 1; transform: translateX(120vw) rotate(25deg); } 70% { transform: translateX(-4vw) rotate(-7deg); } 100% { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin6 { from { opacity: 0; transform: translateY(120vh) scale(.5) rotate(20deg); } to { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hout { to { opacity: 0; transform: translate(35vw, 40vh) scale(.1) rotate(540deg); } }
+  #hero img { display: block; max-width: 74vw; max-height: 58vh; }
+  #hero .who { position: absolute; left: 0; right: 0; bottom: 1.4vh; text-align: center; color: #3a3350; font-size: 3.2vh; font-weight: 700;
+    font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; padding: 0 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hero .badge { position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); padding: 1.2vh 3vw; border-radius: 5vh;
+    font-size: 3.6vh; font-weight: 800; background: linear-gradient(90deg, #ff3d9a, #7b4bff); box-shadow: 0 .8vh 3vh rgba(0,0,0,.5); white-space: nowrap; }
+  #hero .sticker { position: absolute; z-index: 3; font-size: 11vh; line-height: 1; filter: drop-shadow(0 .6vh .8vh rgba(0,0,0,.4));
+    animation-name: stpop, stwig; animation-duration: .6s, 1.3s; animation-delay: var(--sd), calc(var(--sd) + .6s);
+    animation-timing-function: cubic-bezier(.2,1.8,.4,1), ease-in-out; animation-iteration-count: 1, infinite; animation-fill-mode: backwards, none; }
+  @keyframes stpop { from { transform: scale(0) rotate(-60deg); opacity: 0; } to { transform: scale(1) rotate(var(--sr)); opacity: 1; } }
+  @keyframes stwig { 0%, 100% { transform: rotate(var(--sr)); } 50% { transform: rotate(calc(var(--sr) + 14deg)) scale(1.08); } }
+  #confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+</style>
+</head>
+<body class="empty">
+<div id="stage"></div>
+<div id="topshade"></div>
+
+<div id="head"><h1 id="title"></h1><p id="subtitle"></p></div>
+
+<div id="qrcard">
+  <canvas id="qrcanvas" width="10" height="10"></canvas>
+  <b>Scanne pour envoyer tes photos</b>
+  <span id="qrurl"></span>
+</div>
+<div id="emptymsg">📷 Le mur attend vos photos…</div>
+
+<div id="hero"><div class="badge" id="herobadge"></div><div class="card"><img id="heroimg" alt=""><div class="who" id="herowho"></div></div></div>
+<canvas id="confetti"></canvas>
+<div id="hint">Double-clic : plein écran &nbsp;·&nbsp; Espace : photo suivante</div>
+
+<script src="/qr.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const div = (cls, text) => { const d = document.createElement('div'); if (cls) d.className = cls; if (text) d.textContent = text; return d; };
+const whenLoaded = (url, cb) => { const im = new Image(); im.onload = im.onerror = () => cb(im); im.src = url; };
+
+const stage = $('stage');
+let photos = [], settings = {}, cur = null, curName = '', bag = [], heroQ = [], heroBusy = false, timer = null;
+
+/* ================= Thèmes ================= */
+const themes = {
+
+  slideshow() {
+    let last = null;
+    return {
+      mount() {},
+      show(p, isNew) {
+        if (isNew) return; // déjà montrée en grand
+        whenLoaded(p.url, () => {
+          const s = div('slide'), bg = div('bg');
+          bg.style.backgroundImage = `url("${p.url}")`;
+          const fg = new Image(); fg.className = 'fg'; fg.src = p.url;
+          fg.style.animationDuration = (settings.interval + 3) + 's';
+          s.append(bg, fg);
+          if (p.name || p.caption) {
+            const cap = div('cap'), b = document.createElement('b');
+            b.textContent = p.name ? '📸 ' + p.name : '';
+            cap.append(b, document.createTextNode(p.caption || ''));
+            s.append(cap);
+          }
+          stage.append(s);
+          requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('in')));
+          if (last) { const o = last; o.classList.remove('in'); setTimeout(() => o.remove(), 1500); }
+          last = s;
+        });
+      },
+      kick() { const p = nextFromBag(); if (p) this.show(p, false); },
+    };
+  },
+
+  polaroid() {
+    const MAX = 16; let pols = [], z = 10, alive = true;
+    function add(p) {
+      const W = innerWidth, H = innerHeight, w = Math.min(W * .23, H * .36), h = w * 1.05 + H * .09;
+      const el = div('pol'); el.dataset.id = p.id; el.style.width = w + 'px';
+      const im = new Image();
+      im.onload = im.onerror = () => requestAnimationFrame(() => { el.style.opacity = 1; el.style.transform = `rotate(${r}deg)`; });
+      im.src = p.url; el.append(im);
+      if (p.name) el.append(div('n', p.name));
+      const r = rand(-12, 12);
+      // on teste plusieurs emplacements et on garde celui le plus éloigné des autres polaroïds
+      let bx = 0, by = 0, bd = -1;
+      for (let k = 0; k < 14; k++) {
+        const x = rand(W * .02, Math.max(W * .02, W - w - W * .02)), y = rand(H * .15, Math.max(H * .15, H - h - H * .03));
+        const d = pols.reduce((m, o) => Math.min(m, Math.hypot(o._cx - (x + w / 2), o._cy - (y + h / 2))), 1e9);
+        if (d > bd) { bd = d; bx = x; by = y; }
+      }
+      el._cx = bx + w / 2; el._cy = by + h / 2;
+      el.style.left = bx + 'px'; el.style.top = by + 'px';
+      el.style.zIndex = ++z;
+      el.style.transform = `translateY(-120vh) rotate(${r + 25}deg)`;
+      stage.append(el); pols.push(el);
+      while (pols.length > MAX) { const o = pols.shift(); o.style.opacity = 0; setTimeout(() => o.remove(), 900); }
+    }
+    return {
+      mount() { shuffle(photos).slice(0, 5).forEach((p, i) => setTimeout(() => alive && add(p), i * 700)); },
+      unmount() { alive = false; },
+      show(p) { add(p); },
+      sync(list) {
+        const ids = new Set(list.map((p) => p.id));
+        pols = pols.filter((el) => { if (ids.has(el.dataset.id)) return true; el.style.opacity = 0; setTimeout(() => el.remove(), 900); return false; });
+      },
+    };
+  },
+
+  mosaic() {
+    let tiles = [], order = [], rows = 0;
+    // moins de photos => moins de tuiles, pour éviter trop de répétitions
+    const tierRows = (n) => (n <= 3 ? 1 : n <= 8 ? 2 : n <= 18 ? 3 : 4);
+    function build() {
+      rows = tierRows(photos.length);
+      const cols = Math.max(2, Math.round(rows * innerWidth / innerHeight));
+      stage.innerHTML = ''; tiles = []; order = [];
+      const grid = div('grid');
+      grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+      for (let i = 0; i < rows * cols; i++) { const t = div('tile'); tiles.push(t); grid.append(t); }
+      stage.append(grid); fillEmpty();
+    }
+    function setTile(t, p) {
+      whenLoaded(p.url, (im) => {
+        const old = t.querySelector('img');
+        t.append(im); t.dataset.id = p.id;
+        if (old) setTimeout(() => old.remove(), 950);
+      });
+      t.dataset.id = p.id;
+    }
+    function fillEmpty() {
+      if (!photos.length) return;
+      const seq = shuffle(photos); let i = 0;
+      tiles.forEach((t) => { if (!t.dataset.id) setTile(t, seq[i++ % seq.length]); });
+    }
+    return {
+      mount() { build(); },
+      show(p) {
+        if (tierRows(photos.length) !== rows) { build(); return; }
+        fillEmpty();
+        if (!order.length) order = shuffle(tiles.map((_, i) => i));
+        let t = tiles[order.shift()];
+        if (t.dataset.id === p.id) t = tiles[order.shift() ?? 0];
+        setTile(t, p);
+      },
+      sync(list) {
+        if (tierRows(list.length) !== rows) { build(); return; }
+        const ids = new Set(list.map((p) => p.id));
+        tiles.forEach((t) => {
+          if (t.dataset.id && !ids.has(t.dataset.id)) {
+            const im = t.querySelector('img'); if (im) im.remove(); delete t.dataset.id;
+          }
+        });
+        fillEmpty();
+      },
+    };
+  },
+
+  party() {
+    let last = null;
+    return {
+      mount() {
+        const sym = ['🎈', '🎈', '🎉', '🎂', '🎊', '🎁'];
+        for (let i = 0; i < 12; i++) {
+          const b = div('balloon', sym[i % sym.length]);
+          b.style.cssText = `left:${rand(2, 96)}%;--s:${rand(5, 10)}vh;--d:${rand(14, 26)}s;--dl:${-rand(0, 24)}s;--r:${rand(-25, 25)}deg`;
+          stage.append(b);
+        }
+        const cols = ['#ff3d9a', '#ffd23d', '#3dffb0', '#3db7ff', '#b13dff', '#ff7a3d'];
+        for (let i = 0; i < 45; i++) {
+          const c = div('conf'); c.style.cssText = `left:${rand(0, 100)}%;background:${cols[i % cols.length]};--d:${rand(6, 13)}s;--dl:${-rand(0, 13)}s`;
+          stage.append(c);
+        }
+      },
+      show(p, isNew) {
+        if (isNew) return;
+        whenLoaded(p.url, (im) => {
+          const w = div('pwrap e' + ((Math.random() * 3) | 0)), f = div('pframe');
+          f.append(im); w.append(f);
+          if (p.name) w.append(div('pname', '🎉 ' + p.name));
+          if (p.caption) w.append(div('pcap', p.caption));
+          stage.append(w);
+          if (last) { const o = last; o.classList.add('out'); setTimeout(() => o.remove(), 900); }
+          last = w;
+        });
+      },
+      kick() { const p = nextFromBag(); if (p) this.show(p, false); },
+    };
+  },
+  dolce() {
+    const LINES = [{ y: .15, ts: [.22, .52, .82] }, { y: .52, ts: [.12, .40, .68] }];
+    const ORDER = [[0, 1], [1, 1], [0, 0], [1, 2], [0, 2], [1, 0]];
+    let slots = [], lastSlot = -1;
+    const shown = () => slots.filter((s) => s.p).map((s) => s.p.id);
+    const candidate = () => { const ids = shown(); return shuffle(photos).find((q) => !ids.includes(q.id)); };
+    function geom(li, ti) {
+      const W = innerWidth, H = innerHeight, t = LINES[li].ts[ti], sag = .03 * H;
+      return { x: W * t, y: H * LINES[li].y + 4 * sag * t * (1 - t), w: Math.min(W * .21, H * .27) };
+    }
+    function release(slot) {
+      const old = slot.el;
+      if (old) { old.classList.add('fall'); setTimeout(() => old.remove(), 1000); }
+      slot.el = null; slot.p = null;
+    }
+    function fill(slot, p, delay) {
+      const g = geom(slot.li, slot.ti);
+      release(slot);
+      const el = div('dvs'), card = div('dv'), im = new Image();
+      el.style.cssText = `left:${(g.x - g.w / 2).toFixed(1)}px;top:${(g.y - 8).toFixed(1)}px;width:${g.w.toFixed(1)}px;animation-delay:${delay || 0}s`;
+      card.style.animationDelay = (-rand(0, 4)).toFixed(2) + 's';
+      im.src = p.url; im.style.height = g.w.toFixed(1) + 'px'; card.append(im);
+      if (p.name) card.append(div('n', p.name));
+      card.append(div('lm', '🍋'));
+      el.append(div('peg'), card); stage.append(el);
+      slot.el = el; slot.p = p;
+    }
+    function step(p0) {
+      const p = p0 || candidate();
+      if (!p || shown().includes(p.id)) return;
+      let slot = slots.find((s) => !s.p);
+      if (!slot) {
+        const opts = slots.map((_, i) => i).filter((i) => i !== lastSlot);
+        slot = slots[opts[(Math.random() * opts.length) | 0]];
+      }
+      lastSlot = slots.indexOf(slot);
+      fill(slot, p);
+    }
+    return {
+      mount() {
+        const W = innerWidth, H = innerHeight;
+        const bg = div('dvbg');
+        for (let i = 0; i < 9; i++) {
+          const l = div('lem', i % 3 === 2 ? '🍃' : '🍋');
+          l.style.cssText = `left:${rand(2, 96).toFixed(1)}%;--s:${rand(4, 9).toFixed(1)}vh;--d:${rand(16, 30).toFixed(1)}s;--dl:${(-rand(0, 30)).toFixed(1)}s`;
+          bg.append(l);
+        }
+        const rope = div('dvrope');
+        let paths = '';
+        LINES.forEach((L) => {
+          const y0 = H * L.y, sag = .03 * H;
+          const d = `M0,${y0.toFixed(1)} Q${W / 2},${(y0 + 2 * sag).toFixed(1)} ${W},${y0.toFixed(1)}`;
+          paths += `<path d="${d}" fill="none" stroke="rgba(90,55,10,.35)" stroke-width="${H * .009}" transform="translate(0,${H * .006})"/>` +
+                   `<path d="${d}" fill="none" stroke="#9c7440" stroke-width="${H * .0055}" stroke-linecap="round"/>`;
+        });
+        rope.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${paths}</svg>`;
+        const br = div('dvbr', '🍃🍋🍋🍃');
+        const tiles = div('dvtiles'), label = div('dvlabel', '🍋 La Dolce Vita 🍋');
+        stage.append(bg, rope, br, tiles, label);
+        slots = ORDER.map(([li, ti]) => ({ li, ti, el: null, p: null }));
+        shuffle(photos).slice(0, 6).forEach((p, i) => fill(slots[i], p, i * .35));
+      },
+      show(p, isNew) { step(isNew ? p : null); },
+      sync(list) {
+        const ids = new Set(list.map((q) => q.id));
+        slots.forEach((s) => { if (s.p && !ids.has(s.p.id)) { const c = candidate(); if (c) fill(s, c); else release(s); } });
+        let c;
+        while (slots.some((s) => !s.p) && (c = candidate())) fill(slots.find((s) => !s.p), c);
+      },
+    };
+  },
+  bounce() {
+    const MAX = 6; let items = [], raf = 0, last = 0, T = 0, alive = true;
+    function add(p) {
+      const W = innerWidth, H = innerHeight, S = Math.min(W, H) * rand(.30, .38);
+      const el = div('bn'); el.dataset.id = p.id; el.style.width = S + 'px';
+      const im = new Image(); im.src = p.url; im.style.height = (S * .9) + 'px'; el.append(im);
+      if (p.name) el.append(div('n', p.name));
+      stage.append(el);
+      const h = el.offsetHeight, a = rand(.45, 1.1) + ((Math.random() * 4) | 0) * Math.PI / 2, sp = rand(190, 330) * H / 1080;
+      items.push({ el, p, x: rand(0, Math.max(1, W - S)), y: rand(0, Math.max(1, H - h)), w: S, h, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rand(-7, 7), f: rand(.8, 1.6), sq: 0 });
+      while (items.length > MAX) { const o = items.shift(); o.el.style.transition = 'opacity .5s'; o.el.style.opacity = 0; setTimeout(() => o.el.remove(), 600); }
+    }
+    function loop(t) {
+      if (!alive) return; raf = requestAnimationFrame(loop);
+      const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; T += dt;
+      const W = innerWidth, H = innerHeight;
+      for (const it of items) {
+        it.x += it.vx * dt; it.y += it.vy * dt; let hit = false;
+        if (it.x < 0) { it.x = 0; it.vx = Math.abs(it.vx); hit = true; } else if (it.x > W - it.w) { it.x = W - it.w; it.vx = -Math.abs(it.vx); hit = true; }
+        if (it.y < 0) { it.y = 0; it.vy = Math.abs(it.vy); hit = true; } else if (it.y > H - it.h) { it.y = H - it.h; it.vy = -Math.abs(it.vy); hit = true; }
+        if (hit) it.sq = 1;
+        it.sq = Math.max(0, it.sq - dt * 3.5);
+        const sc = 1 + .12 * Math.sin(it.sq * Math.PI);
+        it.el.style.transform = `translate(${it.x.toFixed(1)}px,${it.y.toFixed(1)}px) rotate(${(it.r + Math.sin(T * it.f) * 5).toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+      }
+    }
+    return {
+      mount() { shuffle(photos).slice(0, 4).forEach(add); raf = requestAnimationFrame(loop); },
+      unmount() { alive = false; cancelAnimationFrame(raf); },
+      show(p) {
+        if (items.some((i) => i.p.id === p.id)) { p = photos.find((q) => !items.some((i) => i.p.id === q.id)); if (!p) return; }
+        add(p);
+      },
+      sync(list) {
+        const ids = new Set(list.map((q) => q.id));
+        items = items.filter((i) => { if (ids.has(i.p.id)) return true; i.el.remove(); return false; });
+        while (items.length < Math.min(4, list.length)) { const q = list.find((x) => !items.some((i) => i.p.id === x.id)); if (!q) break; add(q); }
+      },
+    };
+  },
+
+  rain() {
+    const N = 7; let items = [], raf = 0, last = 0, T = 0, alive = true, prio = [], spawnT = 0;
+    function place(it, first) {
+      const W = innerWidth, H = innerHeight, p = prio.shift() || nextFromBag(); if (!p) return false;
+      it.p = p; it.img.src = p.url; it.lab.textContent = p.name || '';
+      it.x0 = rand(it.w * .1, Math.max(it.w * .1 + 1, W - it.w * 1.1));
+      it.y = first ? rand(-H * .2, H * .8) : -it.h - rand(0, H * .3);
+      it.vy = rand(90, 190) * H / 1080; it.amp = rand(10, 50); it.fr = rand(.6, 1.4); it.ph = rand(0, 6.28); it.r = rand(-10, 10);
+      it.el.style.opacity = 1; return true;
+    }
+    function spawn(first) {
+      const H = innerHeight, S = H * rand(.24, .34), el = div('bn'), img = new Image(), lab = div('n');
+      el.style.width = S + 'px'; img.style.height = (S * .9) + 'px'; el.append(img, lab); stage.append(el);
+      const it = { el, img, lab, w: S, h: el.offsetHeight };
+      if (!place(it, first)) { el.remove(); return; }
+      items.push(it);
+    }
+    function loop(t) {
+      if (!alive) return; raf = requestAnimationFrame(loop);
+      const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; T += dt;
+      const H = innerHeight, f = Math.min(2.5, Math.max(.5, 6 / (settings.interval || 6)));
+      if (items.length < N && photos.length && t - spawnT > 900) { spawnT = t; spawn(items.length < 4); }
+      const ids = new Set(photos.map((q) => q.id));
+      for (const it of items) {
+        it.y += it.vy * f * dt;
+        if (it.y > H + 20 || !ids.has(it.p.id)) { if (!place(it, false)) it.el.style.opacity = 0; }
+        const x = it.x0 + Math.sin(T * it.fr + it.ph) * it.amp;
+        it.el.style.transform = `translate(${x.toFixed(1)}px,${it.y.toFixed(1)}px) rotate(${(it.r + Math.sin(T * it.fr * 1.3 + it.ph) * 8).toFixed(2)}deg)`;
+      }
+    }
+    return {
+      mount() {
+        for (let i = 0; i < 4; i++) { const c = div('cloud', '☁️'); c.style.cssText = `top:${rand(2, 70).toFixed(0)}%;--d:${rand(60, 110).toFixed(0)}s;--dl:${(-rand(0, 100)).toFixed(0)}s`; stage.append(c); }
+        for (let i = 0; i < 5 && photos.length; i++) spawn(true);
+        raf = requestAnimationFrame(loop);
+      },
+      unmount() { alive = false; cancelAnimationFrame(raf); },
+      show(p, isNew) { if (isNew) prio.push(p); },
+    };
+  },
+
+  film() {
+    let sig = '';
+    function build() {
+      sig = photos.map((q) => q.id).join();
+      stage.innerHTML = '';
+      if (!photos.length) return;
+      const wrap = div('fwrap'), rows = innerHeight > innerWidth ? 3 : 2;
+      for (let r = 0; r < rows; r++) {
+        const strip = div('fstrip' + (r % 2 ? ' rev' : '')), track = div('ftrack'), list = shuffle(photos), n = Math.max(8, list.length);
+        for (let i = 0; i < n; i++) {
+          const q = list[i % list.length], f = div('ff'), im = new Image(); im.src = q.url; f.append(im);
+          if (q.name) f.append(div('fn', q.name));
+          track.append(f);
+        }
+        Array.from(track.children).forEach((c) => track.append(c.cloneNode(true)));
+        track.style.setProperty('--dur', (n * 3.6 * (1 + r * .22)).toFixed(0) + 's');
+        strip.append(track); wrap.append(strip);
+      }
+      stage.append(wrap);
+    }
+    const refresh = () => { if (photos.map((q) => q.id).join() !== sig) build(); };
+    return { mount: build, show(p, isNew) { if (isNew) refresh(); }, sync: refresh };
+  },
+
+  space() {
+    const N = 10, FAR = -3400, NEAR = 650;
+    let items = [], raf = 0, last = 0, alive = true, prio = [], spawnT = 0;
+    function place(it, fresh) {
+      const W = innerWidth, H = innerHeight, p = prio.shift() || nextFromBag(); if (!p) return false;
+      it.p = p; it.img.src = p.url; it.lab.textContent = p.name || '';
+      let x = rand(-1, 1) * W * .46, y = rand(-1, 1) * H * .40;
+      if (Math.abs(x) < W * .1 && Math.abs(y) < H * .12) x += (x < 0 ? -1 : 1) * W * .22;
+      it.x = x; it.y = y; it.z = fresh ? rand(FAR, NEAR - 600) : FAR - rand(0, 250); it.r = rand(-14, 14); it.vr = rand(-4, 4);
+      return true;
+    }
+    function spawn(fresh) {
+      const S = innerHeight * .36, el = div('sp'), img = new Image(), lab = div('n');
+      el.style.width = S + 'px'; img.style.height = (S * .75) + 'px'; el.append(img, lab);
+      const it = { el, img, lab, S };
+      if (!place(it, fresh)) return;
+      stage.append(el); it.h = el.offsetHeight; items.push(it);
+    }
+    function loop(t) {
+      if (!alive) return; raf = requestAnimationFrame(loop);
+      const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+      const v = Math.min(700, Math.max(150, 2000 / (settings.interval || 6)));
+      if (items.length < N && photos.length && t - spawnT > 600) { spawnT = t; spawn(false); }
+      const ids = new Set(photos.map((q) => q.id));
+      for (const it of items) {
+        it.z += v * dt; it.r += it.vr * dt;
+        if (it.z > NEAR + 120 || !ids.has(it.p.id)) place(it, false);
+        const o = Math.max(0, Math.min(1, (it.z - FAR) / 800, (NEAR - it.z) / 300));
+        it.el.style.opacity = o.toFixed(2);
+        it.el.style.zIndex = Math.round(it.z + 4000);
+        it.el.style.transform = `translate3d(${(it.x - it.S / 2).toFixed(1)}px,${(it.y - it.h / 2).toFixed(1)}px,${it.z.toFixed(1)}px) rotateZ(${it.r.toFixed(2)}deg)`;
+      }
+    }
+    return {
+      mount() {
+        const st = div('stars'), sh = [];
+        for (let i = 0; i < 140; i++) sh.push(`${rand(0, 100).toFixed(1)}vw ${rand(0, 100).toFixed(1)}vh 0 ${Math.random() < .2 ? 1 : 0}px rgba(255,255,255,${rand(.35, 1).toFixed(2)})`);
+        st.style.boxShadow = sh.join(','); stage.append(st);
+        for (let i = 0; i < 7 && photos.length; i++) spawn(true);
+        raf = requestAnimationFrame(loop);
+      },
+      unmount() { alive = false; cancelAnimationFrame(raf); },
+      show(p, isNew) { if (isNew) prio.push(p); },
+    };
+  },
+
+  comic() {
+    let lastW = null;
+    const WORDS = ['POW!', 'BOUM!', 'WOW!', 'YEAH!', 'CLIC!', 'SUPER!', 'BRAVO!', 'PAF!', 'OUAH!'];
+    const star = (r1, r2, n) => {
+      const pts = [];
+      for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, r = (i % 2 ? r2 : r1) * (1 + rand(-.04, .04)); pts.push(`${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`); }
+      return `polygon(${pts.join(',')})`;
+    };
+    return {
+      mount() {},
+      kick() { const p = nextFromBag(); if (p) this.show(p, false); },
+      show(p, isNew) {
+        if (isNew) return;
+        whenLoaded(p.url, (im) => {
+          const w = div('cwrap'), b1 = div('cburst'), b2 = div('cburst b2'), fr = div('cframe'), word = div('cword', WORDS[(Math.random() * WORDS.length) | 0]);
+          b1.style.clipPath = star(50, 38, 14); b2.style.clipPath = star(50, 40, 12);
+          fr.append(im); w.append(b1, b2, fr, word);
+          const txt = p.caption || (p.name ? 'Photo de ' + p.name + ' !' : '');
+          if (txt) w.append(div('cbub', txt));
+          stage.append(w);
+          if (lastW) { const o = lastW; o.classList.add('out'); setTimeout(() => o.remove(), 700); }
+          lastW = w;
+        });
+      },
+    };
+  }
+};
+
+/* ================= Moteur ================= */
+function nextFromBag() {
+  if (!photos.length) return null;
+  bag = bag.filter((id) => photos.some((p) => p.id === id));
+  if (!bag.length) bag = shuffle(photos.map((p) => p.id));
+  const id = bag.shift();
+  return photos.find((p) => p.id === id);
+}
+
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(tick, Math.max(2, settings.interval || 6) * 1000);
+}
+function tick() {
+  if (!heroBusy && cur) { const p = nextFromBag(); if (p) cur.show(p, false); }
+  schedule();
+}
+
+function switchTheme(name) {
+  if (cur && cur.unmount) cur.unmount();
+  stage.innerHTML = '';
+  stage.className = 't-' + name;
+  curName = name;
+  document.body.dataset.theme = name;
+  cur = (themes[name] || themes.polaroid)();
+  cur.mount();
+  if (cur.kick) cur.kick();
+  schedule();
+}
+
+function applySettings() {
+  $('title').textContent = settings.title || '';
+  $('subtitle').textContent = settings.subtitle || '';
+  document.title = settings.title || 'Mur photo';
+  $('qrcard').classList.toggle('hidden', !settings.showQR);
+  document.body.classList.toggle('noqr', !settings.showQR);
+}
+
+async function load() {
+  try {
+    const d = await (await fetch('/api/photos', { cache: 'no-store' })).json();
+    settings = d.settings; photos = d.photos;
+    applySettings();
+    document.body.classList.toggle('empty', photos.length === 0);
+    if (!cur || settings.theme !== curName) switchTheme(settings.theme);
+    else if (cur.sync) cur.sync(photos);
+  } catch (_) { /* on réessaiera */ }
+}
+
+async function loadInfo() {
+  try {
+    const d = await (await fetch('/api/info', { cache: 'no-store' })).json();
+    $('qrurl').textContent = d.url.replace(/^https?:\/\//, '');
+    QR.drawQR($('qrcanvas'), d.url, 520);
+  } catch (e) { console.warn('QR code :', e.message); }
+}
+
+/* ---- Annonce d'une nouvelle photo ---- */
+const HERO_N = 7;
+const STICK = ['🕶️', '🥳', '😎', '🎈', '🌟', '🦄', '🤡', '🎉', '🍕', '🐣', '💖', '🔥', '🎸', '🍋', '🍾'];
+const HATS = ['👑', '🎩', '🎓', '🪩', '🎀'];
+const EMO = ['🎈', '🎉', '⭐', '💖', '🍰', '🥳', '🎁', '🍋'];
+
+function enqueueHero(p) {
+  if (!photos.some((x) => x.id === p.id)) photos.push(p);
+  document.body.classList.remove('empty');
+  heroQ.push(p);
+  if (!heroBusy) runHero();
+}
+
+function addStickers(card) {
+  const hat = div('sticker', HATS[(Math.random() * HATS.length) | 0]);
+  hat.style.cssText = 'top:-9.5vh;left:50%;margin-left:-5.5vh;--sr:-8deg;--sd:.8s';
+  card.append(hat);
+  const pos = shuffle(['top:-4vh;left:-6vh', 'top:-4vh;right:-6vh', 'bottom:-1vh;left:-6vh', 'bottom:-1vh;right:-6vh']).slice(0, 2);
+  const em = shuffle(STICK);
+  pos.forEach((ps, i) => {
+    const st = div('sticker', em[i]);
+    st.style.cssText = `${ps};--sr:${rand(-25, 25).toFixed(0)}deg;--sd:${(1 + i * .25).toFixed(2)}s`;
+    card.append(st);
+  });
+}
+
+function runHero() {
+  const p = heroQ.shift();
+  if (!p) { heroBusy = false; schedule(); return; }
+  heroBusy = true; clearTimeout(timer);
+  whenLoaded(p.url, () => {
+    const fun = settings.fun !== false, h = $('hero'), card = h.querySelector('.card'), n = p.name;
+    card.querySelectorAll('.sticker').forEach((x) => x.remove());
+    $('heroimg').src = p.url;
+    const msgs = n
+      ? [`📸 Nouvelle photo de ${n} !`, `🤩 Regardez la photo de ${n} !`, `🔥 ${n} régale le mur !`, `📸 Clic clac, merci ${n} !`]
+      : ['📸 Nouvelle photo !', '🤩 Regardez ça !'];
+    $('herobadge').textContent = fun ? msgs[(Math.random() * msgs.length) | 0] : (n ? `📸 Nouvelle photo de ${n} !` : '📸 Nouvelle photo !');
+    $('herowho').textContent = p.caption || '';
+    if (fun) addStickers(card);
+    const forced = new URLSearchParams(location.search).get('hero');
+    const v = forced !== null ? Number(forced) % HERO_N : (Math.random() * HERO_N) | 0;
+    h.className = 'v' + v; void h.offsetWidth; h.classList.add('on');
+    burst(fun);
+    setTimeout(() => h.classList.add('bye'), 5400);
+    setTimeout(() => { h.className = ''; if (cur) cur.show(p, true); setTimeout(runHero, 800); }, 6000);
+  });
+}
+
+function burst(fun) {
+  const c = $('confetti'), ctx = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
+  const cols = ['#ff3d9a', '#ffd23d', '#3dffb0', '#3db7ff', '#b13dff', '#ff7a3d', '#ffffff'];
+  const emo = fun && Math.random() < .5;
+  const ps = Array.from({ length: emo ? 60 : 160 }, () => ({
+    x: W / 2, y: H * .62, vx: (Math.random() - .5) * 26, vy: -Math.random() * 24 - 6,
+    s: emo ? 18 + Math.random() * 14 : 7 + Math.random() * 9, r: Math.random() * 6, vr: (Math.random() - .5) * .45,
+    c: cols[(Math.random() * cols.length) | 0], e: EMO[(Math.random() * EMO.length) | 0],
+  }));
+  let t = 0;
+  (function frame() {
+    ctx.clearRect(0, 0, W, H);
+    for (const q of ps) {
+      q.vy += .55; q.x += q.vx; q.y += q.vy; q.vx *= .992; q.r += q.vr;
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r);
+      if (emo) { ctx.font = `${q.s * 2.2}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.e, 0, 0); }
+      else { ctx.fillStyle = q.c; ctx.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2); }
+      ctx.restore();
+    }
+    if (++t < 220) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+  })();
+}
+
+/* ---- Temps réel ---- */
+const es = new EventSource('/api/events');
+es.addEventListener('photos', load);
+es.addEventListener('settings', () => { load(); loadInfo(); });
+es.addEventListener('new', (e) => { try { enqueueHero(JSON.parse(e.data)); } catch (_) {} });
+setInterval(load, 30000); // filet de sécurité
+
+/* ---- Confort d'affichage ---- */
+let idleT;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); };
+addEventListener('mousemove', wake); wake();
+addEventListener('dblclick', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); });
+addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); if (!heroBusy && cur) { const p = nextFromBag(); if (p) cur.show(p, false); schedule(); } }
+  if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+});
+setTimeout(() => $('hint').classList.add('gone'), 9000);
+
+load(); loadInfo();
+</script>
+</body>
+</html>

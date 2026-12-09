@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Envoie tes photos</title>
+<style>
+  :root { --bg1:#ff6b9d; --bg2:#7b4bff; --card:#fff; --ink:#241b3a; --muted:#7a7391; --ok:#18a957; --err:#d93a4f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; min-height:100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink);
+    background: linear-gradient(160deg, var(--bg1), var(--bg2)) fixed; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .wrap { max-width: 460px; margin: 0 auto; }
+  h1 { color:#fff; text-align:center; font-size: 1.7rem; margin: 10px 0 4px; text-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  .sub { color:#ffffffdd; text-align:center; margin: 0 0 20px; }
+  .card { background: var(--card); border-radius: 22px; padding: 20px; box-shadow: 0 12px 40px rgba(30,0,80,.25); }
+  label { display:block; font-weight:600; font-size:.9rem; margin: 14px 0 6px; }
+  label small { font-weight:400; color: var(--muted); }
+  input[type=text] { width:100%; padding: 13px 14px; font-size:1rem; border:2px solid #e6e1f2; border-radius: 12px; outline:none; color:var(--ink); background:#faf9fd; }
+  input[type=text]:focus { border-color: var(--bg2); background:#fff; }
+  .pick { display:flex; flex-direction:column; align-items:center; gap:6px; padding: 26px 10px; border: 3px dashed #cbbff0; border-radius: 18px;
+    background:#f6f3ff; cursor:pointer; text-align:center; font-weight:700; color: var(--bg2); }
+  .pick .big { font-size: 2.6rem; line-height:1; }
+  .pick small { font-weight:400; color: var(--muted); }
+  input[type=file] { display:none; }
+  .thumbs { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-top: 14px; }
+  .thumbs div { position:relative; aspect-ratio:1; border-radius:12px; overflow:hidden; background:#eee; }
+  .thumbs img { width:100%; height:100%; object-fit:cover; display:block; }
+  .thumbs .st { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:1.8rem; color:#fff; background:rgba(0,0,0,.35); }
+  .thumbs .st.done { background: rgba(24,169,87,.55); }
+  .thumbs .st.fail { background: rgba(217,58,79,.6); }
+  button.send { width:100%; margin-top:18px; padding:16px; font-size:1.1rem; font-weight:800; color:#fff; border:0; border-radius:14px;
+    background: linear-gradient(90deg, var(--bg1), var(--bg2)); box-shadow: 0 6px 18px rgba(123,75,255,.4); cursor:pointer; }
+  button.send:disabled { opacity:.45; box-shadow:none; }
+  .msg { margin-top:14px; padding: 12px 14px; border-radius: 12px; font-weight:600; display:none; }
+  .msg.ok { display:block; background:#e5f8ed; color:#0e7a3f; }
+  .msg.err { display:block; background:#fde7ea; color:#a3243a; }
+  .bar { height:8px; border-radius:6px; background:#ece8f6; overflow:hidden; margin-top:14px; display:none; }
+  .bar i { display:block; height:100%; width:0; background: linear-gradient(90deg, var(--bg1), var(--bg2)); transition: width .25s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">📸 Envoie tes photos</h1>
+  <p class="sub" id="subtitle">Elles s'afficheront sur le grand écran !</p>
+
+  <div class="card">
+    <label for="name">Ton prénom <small>(affiché avec la photo)</small></label>
+    <input id="name" type="text" maxlength="30" placeholder="Ex : Léa" autocomplete="given-name">
+
+    <label for="caption">Un petit mot <small>(facultatif)</small></label>
+    <input id="caption" type="text" maxlength="100" placeholder="Ex : Quelle soirée !">
+
+    <label style="margin-top:18px">Tes photos</label>
+    <label class="pick" for="file">
+      <span class="big">📷</span>
+      <span>Choisir ou prendre des photos</span>
+      <small>Tu peux en sélectionner plusieurs</small>
+    </label>
+    <input id="file" type="file" accept="image/*" multiple>
+
+    <div class="thumbs" id="thumbs"></div>
+    <div class="bar" id="bar"><i id="barfill"></i></div>
+    <button class="send" id="send" disabled>Envoyer sur le mur</button>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const MAX_SIDE = 1600, QUALITY = 0.86;
+let items = []; // { file, thumb, status }
+
+try { $('name').value = localStorage.getItem('guestName') || ''; } catch (_) {}
+
+fetch('/api/photos').then((r) => r.json()).then((d) => {
+  if (d.settings && d.settings.title) $('title').textContent = '📸 ' + d.settings.title;
+}).catch(() => {});
+
+$('file').addEventListener('change', (e) => {
+  items = Array.from(e.target.files).map((file) => ({ file, thumb: URL.createObjectURL(file), status: 'wait' }));
+  renderThumbs();
+  $('send').disabled = items.length === 0;
+  setMsg('');
+});
+
+function renderThumbs() {
+  $('thumbs').innerHTML = '';
+  items.forEach((it) => {
+    const d = document.createElement('div');
+    const img = document.createElement('img'); img.src = it.thumb; d.appendChild(img);
+    if (it.status !== 'wait') {
+      const s = document.createElement('div');
+      s.className = 'st ' + it.status;
+      s.textContent = it.status === 'done' ? '✓' : it.status === 'fail' ? '✗' : '…';
+      d.appendChild(s);
+    }
+    $('thumbs').appendChild(d);
+  });
+}
+
+function setMsg(text, kind) {
+  const m = $('msg'); m.textContent = text || ''; m.className = 'msg' + (kind ? ' ' + kind : '');
+}
+
+// Redimensionne côté téléphone : envoi rapide et mur fluide
+async function shrink(file) {
+  try {
+    let bmp;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (_) { bmp = await createImageBitmap(file); }
+    const ratio = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * ratio); c.height = Math.round(bmp.height * ratio);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', QUALITY));
+    if (blob && blob.size > 0) return blob;
+  } catch (_) {}
+  return file; // repli : on envoie l'original (JPEG/PNG/WebP)
+}
+
+$('send').addEventListener('click', async () => {
+  const name = $('name').value.trim();
+  const caption = $('caption').value.trim();
+  try { localStorage.setItem('guestName', name); } catch (_) {}
+  $('send').disabled = true; $('file').disabled = true;
+  $('bar').style.display = 'block';
+  let okCount = 0, pending = false, lastErr = '';
+  for (let i = 0; i < items.length; i++) {
+    items[i].status = 'work'; renderThumbs();
+    $('barfill').style.width = (i / items.length * 100) + '%';
+    try {
+      const blob = await shrink(items[i].file);
+      const r = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption) },
+        body: blob,
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Échec de l\'envoi');
+      if (j.status === 'pending') pending = true;
+      items[i].status = 'done'; okCount++;
+    } catch (e) { items[i].status = 'fail'; lastErr = e.message; }
+    renderThumbs();
+  }
+  $('barfill').style.width = '100%';
+  setTimeout(() => { $('bar').style.display = 'none'; }, 600);
+  $('file').disabled = false; $('file').value = '';
+  if (okCount === items.length) {
+    setMsg(pending ? `Merci ! ${okCount > 1 ? 'Tes photos seront affichées' : 'Ta photo sera affichée'} dès validation 🎉` : `Envoyé ! Regarde le grand écran 🎉`, 'ok');
+  } else {
+    setMsg(okCount ? `${okCount}/${items.length} envoyées. ${lastErr}` : (lastErr || 'Échec de l\'envoi. Réessaie.'), 'err');
+  }
+  items = []; // permet d'en renvoyer d'autres
+  $('send').disabled = true; $('send').textContent = 'Envoyer d\'autres photos';
+});
+</script>
+</body>
+</html>

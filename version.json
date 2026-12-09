@@ -1,0 +1,14 @@
+{
+  "build": 1,
+  "version": "1.1",
+  "notes": "Version initiale avec mises a jour automatiques",
+  "files": {
+    "LISEZ-MOI.md": "1e87cda0e82a91644d351dec8e891bcf16acaedacc599e50d6b2543c1401c021",
+    "public/admin.html": "04834196b8501fb8571ff365f9ba7df103d813c9b54f1c99eeff8c2529eed257",
+    "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
+    "public/upload.html": "898d65ffa8720d21588ed5115f66a92a5a0d18f35b062e5377e533380192c1e2",
+    "public/wall.html": "94976427f5db5bd3947f39b5d3dbd378158cda35eb8adbc00ed4a92be04a8468",
+    "server.js": "a01c8347c72f3dac9acd7f58156b93c17fda631761b73eeaebe41b2af8bcf9ae",
+    "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
+  }
+}
