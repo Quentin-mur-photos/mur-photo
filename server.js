@@ -228,7 +228,7 @@ function applySettings(input) {
   const bool = (k) => { if (typeof input[k] === 'boolean') s[k] = input[k]; };
   str('title', 80); str('subtitle', 120); str('publicUrl', 200);
   if (typeof input.pin === 'string' && /^[0-9A-Za-z]{3,12}$/.test(input.pin)) s.pin = input.pin;
-  if (['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic'].includes(input.theme)) s.theme = input.theme;
+  if (['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic', 'potpourri'].includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
   bool('moderation'); bool('showQR'); bool('showNames'); bool('fun');
   const ENTRIES = ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise', 'swing', 'blur', 'roll', 'jelly', 'tv'];

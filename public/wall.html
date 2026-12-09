@@ -122,6 +122,13 @@
   .t-bounce { background: radial-gradient(circle at 50% 40%, #2b5876, #4e4376 60%, #1a1030); }
 
   /* ---------- Thème : pluie de photos ---------- */
+  .t-potpourri { background: radial-gradient(ellipse at 28% 18%, #8a35ff 0, #3b0f72 46%, #12062b 100%); overflow: hidden; }
+  .pp { position: absolute; left: 0; top: 0; will-change: transform; transition-property: transform, opacity; transition-timing-function: cubic-bezier(.55,0,.2,1); }
+  .pp i { display: block; width: 100%; height: 100%; box-sizing: border-box; background-size: cover; background-position: center; border: .4vh solid #fff; border-radius: 16%; box-shadow: 0 .5vh 1.4vh rgba(0,0,0,.5); }
+  .pp i.pop { animation: ppop 1s ease; position: relative; z-index: 5; }
+  @keyframes ppop { 0%, 100% { transform: scale(1); } 35% { transform: scale(2.1) rotate(-6deg); } 65% { transform: scale(2.1) rotate(5deg); } }
+  .ppwrap { position: absolute; inset: 0; animation: ppbreath 3.2s ease-in-out infinite; }
+  @keyframes ppbreath { 50% { transform: scale(1.018); } }
   .t-rain { background: linear-gradient(#5db9ff, #bfe9ff 62%, #fbf2c4); }
   body[data-theme="rain"] #head { color: #0b3a63; text-shadow: 0 .2vh 1vh rgba(255,255,255,.8); }
   body[data-theme="rain"] #topshade, body[data-theme="comic"] #topshade { display: none; }
@@ -503,6 +510,112 @@ const themes = {
         items = items.filter((i) => { if (ids.has(i.p.id)) return true; i.el.remove(); return false; });
         while (items.length < Math.min(4, list.length)) { const q = list.find((x) => !items.some((i) => i.p.id === x.id)); if (!q) break; add(q); }
       },
+    };
+  },
+
+  potpourri() {
+    const N = 90, SHAPES = ['heart', 'star', 'smiley', 'spiral', 'flower', 'disc', 'ring'];
+    let tiles = [], alive = true, tm = 0, last = '', wrap = null;
+    const polyIn = (x, y, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) { if ((v[i][1] > y) !== (v[j][1] > y) && x < (v[j][0] - v[i][0]) * (y - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) c = !c; } return c; };
+    const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .46 : 1.05; return [Math.cos(a) * r, Math.sin(a) * r + .06]; });
+    const INSIDE = {
+      heart: (x, y) => { const X = x * 1.22, Y = -y * 1.22 + .12; return Math.pow(X * X + Y * Y - 1, 3) - X * X * Y * Y * Y <= 0; },
+      star: (x, y) => polyIn(x, y, STAR),
+      flower: (x, y) => Math.hypot(x, y) <= .16 + .84 * Math.abs(Math.cos(2.5 * Math.atan2(y, x))),
+      disc: (x, y) => Math.hypot(x, y) <= 1,
+      ring: (x, y) => { const r = Math.hypot(x, y); return r <= 1 && r >= .55; },
+    };
+    function fill(inside) { // grille en quinconce, la plus grosse qui tienne dans N tuiles
+      let best = [];
+      for (let d = .62; d > .08; d -= .005) {
+        const pts = [], rh = d * .866;
+        for (let r = 0, y = -1.1; y <= 1.1; y += rh, r++) for (let x = -1.1 + (r % 2 ? d / 2 : 0); x <= 1.1; x += d) if (inside(x, y)) pts.push([x, y]);
+        if (pts.length > N) break;      // trop de tuiles : on garde la grille précédente
+        best = pts;
+      }
+      return best;
+    }
+    function points(name) {
+      if (INSIDE[name]) return fill(INSIDE[name]);
+      const pts = [];
+      if (name === 'smiley') {
+        for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; pts.push([Math.cos(a), Math.sin(a)]); }
+        for (const ex of [-.4, .4]) for (const dx of [-.12, .12]) for (const dy of [-.46, -.22]) pts.push([ex + dx, dy]);
+        for (let i = 0; i < 7; i++) { const a = (.5 + i / 6 * 2.1); pts.push([Math.cos(a) * .6, Math.sin(a) * .5 + .08]); }
+      } else { // spirale
+        let th = .5, r = 0;
+        while (pts.length < N) { r = .03 + th * .062; if (r > 1) break; pts.push([Math.cos(th) * r, Math.sin(th) * r]); th += .21 / Math.max(r, .12); }
+      }
+      return pts;
+    }
+    function sizeOf(pts) { // taille de tuile = distance médiane au plus proche voisin
+      const nn = pts.map((a, i) => { let m = 9; pts.forEach((b, j) => { if (i !== j) m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1])); }); return m; }).sort((a, b) => a - b);
+      return Math.min(.34, nn[nn.length >> 1] * 1.14);
+    }
+    const B = () => innerHeight * .1; // taille de base d'une tuile
+    function put(t, x, y, rot, size, op, ms, delay) {
+      const e = t.el.style;
+      e.transitionDuration = `${ms}ms`; e.transitionDelay = `${delay}ms`;
+      e.opacity = op;
+      e.transform = `translate(${(x - B() / 2).toFixed(1)}px,${(y - B() / 2).toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${(size / B()).toFixed(3)})`;
+    }
+    function scatter(ms) {
+      const W = innerWidth, H = innerHeight;
+      tiles.forEach((t) => put(t, rand(W * .03, W * .97), rand(H * .1, H * .96), rand(-220, 220), H * rand(.09, .17), 1, ms + rand(0, 700), rand(0, 500)));
+    }
+    function form(name) {
+      const W = innerWidth, H = innerHeight, Rr = Math.min(W * .34, H * .355), cx = W * .47, cy = H * .55;
+      const pts = points(name), u = sizeOf(pts);
+      shuffle(pts.slice()); // ordre aléatoire d'attribution des places
+      const spots = shuffle(pts.slice());
+      tiles.forEach((t, i) => {
+        if (i < spots.length) put(t, cx + spots[i][0] * Rr, cy + spots[i][1] * Rr, rand(-5, 5), u * Rr, 1, 1700 + rand(0, 600), rand(0, 700));
+        else put(t, rand(W * .03, W * .97), rand(H * .1, H * .96), rand(-40, 40), H * .06, .35, 2200, rand(0, 600)); // tuiles en trop : petites, en retrait
+      });
+    }
+    function assign(t, p, pop) {
+      t.p = p; t.in.style.backgroundImage = `url("${p.url}")`;
+      const z = photos.length >= 24 || Math.random() < .5 ? 100 : rand(150, 250);
+      t.in.style.backgroundSize = z <= 100 ? 'cover' : `${z.toFixed(0)}%`;
+      t.in.style.backgroundPosition = z <= 100 ? 'center' : `${rand(10, 90).toFixed(0)}% ${rand(10, 90).toFixed(0)}%`;
+      if (pop) { t.in.classList.remove('pop'); void t.in.offsetWidth; t.in.classList.add('pop'); t.el.style.zIndex = 20; setTimeout(() => { t.in.classList.remove('pop'); t.el.style.zIndex = ''; }, 1050); }
+    }
+    function reshuffle() { const o = shuffle(photos.slice()); if (o.length) tiles.forEach((t, i) => assign(t, o[i % o.length], false)); }
+    function build() {
+      if (tiles.length || !photos.length || !alive) return;
+      wrap = div('ppwrap'); stage.append(wrap);
+      for (let i = 0; i < N; i++) {
+        const el = div('pp'), inn = document.createElement('i');
+        el.style.width = el.style.height = B() + 'px'; el.append(inn); wrap.append(el);
+        tiles.push({ el, in: inn, p: null });
+      }
+      reshuffle(); scatter(0);
+      const q = new URLSearchParams(location.search).get('shape');
+      tm = setTimeout(() => nextShape(q && SHAPES.includes(q) ? q : null), 600);
+    }
+    function nextShape(force) {
+      if (!alive) return;
+      let name = force; while (!name || name === last) name = pick(SHAPES);
+      last = name; form(name);
+      const hold = Math.max(6, (settings.interval || 6) * 1.4) * 1000;
+      tm = setTimeout(() => {
+        scatter(2200);
+        tm = setTimeout(() => { reshuffle(); tm = setTimeout(() => nextShape(), 2800); }, 2400);
+      }, 2600 + hold);
+    }
+    return {
+      mount() { build(); },
+      show(p, isNew) {
+        if (!tiles.length) return;
+        if (isNew) shuffle(tiles.slice()).slice(0, 5).forEach((t) => assign(t, p, true));
+        else assign(pick(tiles), p, true);
+      },
+      sync(list) {
+        if (!tiles.length) { build(); return; }
+        const ids = new Set(list.map((q) => q.id));
+        tiles.forEach((t) => { if (!t.p || !ids.has(t.p.id)) { const q = pick(list); if (q) assign(t, q, false); } });
+      },
+      unmount() { alive = false; clearTimeout(tm); },
     };
   },
 
