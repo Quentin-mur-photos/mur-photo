@@ -46,6 +46,8 @@
   .tpls img { max-width:100%; max-height:100%; display:block; }
   #fcv { width:100%; display:block; border-radius:14px; touch-action:none; background:#f3f0fa; margin-top:10px; box-shadow:0 4px 16px rgba(30,0,80,.15); }
   .fhint { font-size:.88rem; color:var(--muted); margin-top:8px; text-align:center; }
+  #vPrev, #vLiveView { width:100%; max-height:46vh; border-radius:14px; background:#000; margin-top:10px; display:none; }
+  .vcount { text-align:center; font-weight:800; font-size:1.6rem; color:var(--err); margin-top:8px; }
   .link { background:none; border:0; color:var(--bg2); font-weight:700; padding:8px 0; cursor:pointer; font-size:.9rem; }
   .bar { height:8px; border-radius:6px; background:#ece8f6; overflow:hidden; margin-top:14px; display:none; }
   .bar i { display:block; height:100%; width:0; background: linear-gradient(90deg, var(--bg1), var(--bg2)); transition: width .25s; }
@@ -63,7 +65,7 @@
     <label for="caption">Un petit mot <small>(facultatif)</small></label>
     <input id="caption" type="text" maxlength="100" placeholder="Ex : Quelle soirée !">
 
-    <div class="modes" id="modeBar"><button id="mPhoto" class="on">📷 Photos</button><button id="mFrame">🖼️ Cadres</button></div>
+    <div class="modes" id="modeBar"><button id="mPhoto" class="on">📷 Photos</button><button id="mFrame" style="display:none">🖼️ Cadres</button><button id="mVideo" style="display:none">🎥 Vidéo</button></div>
 
     <div id="photoBox">
     <label style="margin-top:18px">Tes photos</label>
@@ -77,6 +79,27 @@
     <div class="thumbs" id="thumbs"></div>
     <div class="bar" id="bar"><i id="barfill"></i></div>
     <button class="send" id="send" disabled>Envoyer sur le mur</button>
+    </div>
+
+    <div id="videoBox" style="display:none">
+      <label style="margin-top:18px">Ta vidéo <small>(10 secondes maximum)</small></label>
+      <label class="pick" for="vFile">
+        <span class="big">🎥</span>
+        <span>Filmer une vidéo</span>
+        <small>10 secondes maximum</small>
+      </label>
+      <input id="vFile" type="file" accept="video/*" capture="environment">
+      <label class="link" for="vFile2" style="display:block;text-align:center">Choisir une vidéo existante</label>
+      <input id="vFile2" type="file" accept="video/*">
+      <button class="link" id="vLive" style="display:none;width:100%">🔴 Filmer ici avec compte à rebours</button>
+      <div id="vLiveBox" style="display:none">
+        <video id="vLiveView" playsinline muted autoplay></video>
+        <div class="vcount" id="vCount"></div>
+        <button class="send" id="vRec" style="margin-top:6px">● Démarrer (10 s max)</button>
+      </div>
+      <video id="vPrev" controls playsinline></video>
+      <div class="bar" id="vBar"><i id="vBarFill"></i></div>
+      <button class="send" id="vSend" disabled>Envoyer la vidéo</button>
     </div>
 
     <div id="frameBox" style="display:none">
@@ -188,20 +211,34 @@ $('send').addEventListener('click', async () => {
 
 // ================= Cadres =================
 let TPLS = [], curT = null, tImg = null, slots = [], activeSlot = -1, mode = 'photo';
+let allowVideo = false;
 function setMode(m) {
+  if (mode === 'video' && m !== 'video') stopLive();
   mode = m;
   $('photoBox').style.display = m === 'photo' ? '' : 'none';
   $('frameBox').style.display = m === 'frame' ? '' : 'none';
-  $('mPhoto').classList.toggle('on', m === 'photo'); $('mFrame').classList.toggle('on', m === 'frame');
+  $('videoBox').style.display = m === 'video' ? '' : 'none';
+  $('mPhoto').classList.toggle('on', m === 'photo'); $('mFrame').classList.toggle('on', m === 'frame'); $('mVideo').classList.toggle('on', m === 'video');
   setMsg('');
 }
 $('mPhoto').onclick = () => setMode('photo');
 $('mFrame').onclick = () => setMode('frame');
+$('mVideo').onclick = () => setMode('video');
+function updateModes() {
+  $('mFrame').style.display = TPLS.length ? '' : 'none';
+  $('mVideo').style.display = allowVideo ? '' : 'none';
+  $('modeBar').style.display = TPLS.length || allowVideo ? 'flex' : 'none';
+  if ((mode === 'frame' && !TPLS.length) || (mode === 'video' && !allowVideo)) setMode('photo');
+}
+async function loadConfig() {
+  try { const d = await (await fetch('/api/photos', { cache: 'no-store' })).json(); allowVideo = !!(d.settings && d.settings.allowVideo); } catch (_) {}
+  updateModes();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadConfig(); loadTemplates(); } });
 
 async function loadTemplates() {
   try { TPLS = (await (await fetch('/api/templates', { cache: 'no-store' })).json()).templates || []; } catch (_) { TPLS = []; }
-  $('modeBar').style.display = TPLS.length ? 'flex' : 'none';
-  if (!TPLS.length && mode === 'frame') setMode('photo');
+  updateModes();
   const box = $('tplList'); box.innerHTML = '';
   TPLS.forEach((t) => {
     const b = document.createElement('button');
@@ -211,7 +248,7 @@ async function loadTemplates() {
     box.append(b);
   });
 }
-loadTemplates();
+loadTemplates(); loadConfig();
 
 async function pickTemplate(t) {
   const im = new Image();
@@ -311,6 +348,110 @@ $('fSend').addEventListener('click', async () => {
     slots.forEach((s) => { s.src = null; s.fx = s.fy = .5; });
     render(true); updateFrameUi();
   } catch (err) { setMsg(err.message || 'Échec de l\'envoi. Réessaie.', 'err'); updateFrameUi(); }
+});
+
+// ================= Vidéo (10 s max) =================
+const VMAX = 10, VMAX_BYTES = 60 * 1024 * 1024;
+let vid = null, liveStream = null, recTimer = 0;   // vid = { blob, poster, dur }
+function vMsg(t, kind) { setMsg(t, kind); }
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) $('vLive').style.display = '';
+
+function posterFrom(videoEl) {
+  const c = document.createElement('canvas'), k = Math.min(1, 1000 / Math.max(videoEl.videoWidth || 1, videoEl.videoHeight || 1));
+  c.width = Math.max(2, Math.round((videoEl.videoWidth || 640) * k)); c.height = Math.max(2, Math.round((videoEl.videoHeight || 360) * k));
+  c.getContext('2d').drawImage(videoEl, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+}
+function fallbackPoster() {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 360; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 640, 360); g.addColorStop(0, '#ff6b9d'); g.addColorStop(1, '#7b4bff'); x.fillStyle = g; x.fillRect(0, 0, 640, 360);
+  x.font = '120px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🎬', 320, 190);
+  return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+}
+
+async function useVideo(blob, knownDur) {
+  vid = null; $('vSend').disabled = true; $('vPrev').style.display = 'none';
+  if (blob.size > VMAX_BYTES) { vMsg('Vidéo trop lourde (60 Mo maximum). Filme-en une plus courte.', 'err'); return; }
+  const pv = $('vPrev'), url = URL.createObjectURL(blob);
+  pv.muted = true; pv.src = url;
+  await new Promise((ok) => { pv.onloadedmetadata = ok; pv.onerror = ok; setTimeout(ok, 4000); });
+  const dur = knownDur || (isFinite(pv.duration) ? pv.duration : 0);
+  if (dur > VMAX + 0.6) { vMsg(`Cette vidéo dure ${Math.round(dur)} s : ${VMAX} secondes maximum. Filme-en une plus courte.`, 'err'); pv.removeAttribute('src'); return; }
+  let poster = null;
+  if (pv.videoWidth) {
+    try {
+      pv.currentTime = Math.min(0.6, (dur || 1) / 2);
+      await new Promise((ok) => { pv.onseeked = ok; setTimeout(ok, 2500); });
+      poster = await posterFrom(pv);
+    } catch (_) {}
+  }
+  if (!poster || poster.size < 500) poster = await fallbackPoster();
+  pv.muted = false; pv.controls = true; pv.style.display = 'block';
+  try { pv.currentTime = 0; } catch (_) {}
+  vid = { blob, poster, dur };
+  $('vSend').disabled = false; $('vSend').textContent = 'Envoyer la vidéo'; vMsg('');
+}
+for (const id of ['vFile', 'vFile2']) $(id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) useVideo(f); });
+
+// Enregistrement dans la page (seulement quand le navigateur l'autorise : connexion sécurisée)
+function stopLive() {
+  clearInterval(recTimer);
+  if (liveStream) { liveStream.getTracks().forEach((t) => t.stop()); liveStream = null; }
+  $('vLiveBox').style.display = 'none'; $('vLiveView').style.display = 'none'; $('vLiveView').srcObject = null;
+}
+$('vLive').onclick = async () => {
+  try {
+    liveStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+  } catch (_) { vMsg('Impossible d\'ouvrir la caméra. Utilise « Filmer une vidéo ».', 'err'); return; }
+  const lv = $('vLiveView'); lv.srcObject = liveStream; lv.style.display = 'block'; $('vLiveBox').style.display = ''; $('vCount').textContent = '';
+  $('vRec').disabled = false; $('vRec').textContent = '● Démarrer (10 s max)'; $('vPrev').style.display = 'none'; vid = null; $('vSend').disabled = true; vMsg('');
+};
+$('vRec').onclick = () => {
+  if (!liveStream) return;
+  const types = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mt = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  let rec; try { rec = new MediaRecorder(liveStream, mt ? { mimeType: mt, videoBitsPerSecond: 2500000 } : undefined); } catch (_) { vMsg('Enregistrement impossible ici. Utilise « Filmer une vidéo ».', 'err'); return; }
+  const chunks = []; let poster = null, t0 = Date.now();
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    const dur = Math.min(VMAX, (Date.now() - t0) / 1000), type = rec.mimeType || mt || 'video/webm';
+    stopLive();
+    const blob = new Blob(chunks, { type });
+    await useVideo(blob, dur);
+    if (vid && poster) vid.poster = poster;
+  };
+  rec.start(500); $('vRec').disabled = true; $('vRec').textContent = 'Enregistrement…';
+  recTimer = setInterval(async () => {
+    const el = (Date.now() - t0) / 1000;
+    $('vCount').textContent = `🔴 ${Math.max(0, VMAX - Math.floor(el))} s`;
+    if (!poster && el > 0.8) { try { poster = await posterFrom($('vLiveView')); } catch (_) {} }
+    if (el >= VMAX && rec.state === 'recording') { clearInterval(recTimer); rec.stop(); }
+  }, 200);
+};
+
+function xhrSend(url, headers, body, onProgress) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest(); x.open('POST', url);
+    for (const k in headers) x.setRequestHeader(k, headers[k]);
+    x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (_) {} x.status < 300 ? ok(j) : ko(new Error(j.error || 'Échec de l\'envoi')); };
+    x.onerror = () => ko(new Error('Connexion perdue. Réessaie.'));
+    x.send(body);
+  });
+}
+$('vSend').addEventListener('click', async () => {
+  if (!vid) return;
+  const name = $('name').value.trim(), caption = $('caption').value.trim();
+  try { localStorage.setItem('guestName', name); } catch (_) {}
+  $('vSend').disabled = true; $('vBar').style.display = 'block'; $('vBarFill').style.width = '2%'; vMsg('Envoi de la vidéo…');
+  try {
+    const pj = await xhrSend('/api/upload-poster', { 'Content-Type': 'application/octet-stream' }, vid.poster);
+    const j = await xhrSend('/api/upload', { 'Content-Type': 'application/octet-stream', 'x-kind': 'video', 'x-poster': pj.poster, 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption) }, vid.blob,
+      (f) => { $('vBarFill').style.width = (5 + f * 95) + '%'; });
+    vMsg(j.status === 'pending' ? 'Merci ! Ta vidéo sera affichée dès validation 🎉' : 'Envoyée ! Regarde le grand écran 🎬', 'ok');
+    vid = null; $('vPrev').removeAttribute('src'); $('vPrev').style.display = 'none'; $('vSend').textContent = 'Envoyer une autre vidéo';
+  } catch (e) { vMsg(e.message, 'err'); $('vSend').disabled = false; }
+  setTimeout(() => { $('vBar').style.display = 'none'; }, 600);
 });
 </script>
 </body>

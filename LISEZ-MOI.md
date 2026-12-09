@@ -56,6 +56,12 @@ Dans l'administration, section **🖼️ Cadres photo** : ajoute une image de ca
 
 Chaque photo n'apparaît qu'une seule fois. Quand une nouvelle photo est validée, tout se mélange puis se réorganise automatiquement en une nouvelle forme.
 
+## Vidéos (10 secondes maximum)
+
+Dans l'administration, l'interrupteur **🎥 Autoriser les vidéos** ajoute un bouton « 🎥 Vidéo » sur la page des invités (désactivé par défaut). L'invité filme avec son téléphone ou choisit une vidéo existante ; au-delà de 10 secondes ou de 60 Mo, elle est refusée. Quand le site est en HTTPS (mode Internet), il peut aussi filmer directement dans la page avec un compte à rebours qui s'arrête à 10 s.
+
+Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît d'abord en grand et se lance toute seule, puis elle est rejouée en grand à chaque tour de rotation ; dans les thèmes, elle s'affiche comme une image fixe. **🔊 Son des vidéos** coupe ou active le son (le navigateur peut le bloquer tant que tu n'as pas cliqué une fois sur le mur : double-clic pour le plein écran suffit). Si le navigateur du PC ne sait pas lire une vidéo (certaines vidéos iPhone en HEVC), l'image fixe est affichée à la place. L'export ZIP contient les vidéos.
+
 ## Quand une photo est validée
 
 Elle s'affiche en grand avec des confettis et le prénom de l'invité, puis rejoint le thème en cours.

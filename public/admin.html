@@ -33,8 +33,10 @@
   .tabs button.on { background: var(--p); color:#fff; }
   .tabs .n { background:#fff3; padding:1px 8px; border-radius:10px; margin-left:4px; }
   .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap:12px; }
-  .ph { border:2px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; display:flex; flex-direction:column; }
+  .ph { position:relative; border:2px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; display:flex; flex-direction:column; }
   .ph img { width:100%; aspect-ratio:1; object-fit:cover; display:block; cursor:zoom-in; background:#eee; }
+  .ph .vb { position:absolute; top:8px; left:8px; background:rgba(0,0,0,.65); color:#fff; border-radius:8px; padding:3px 8px; font-size:.78rem; font-weight:700; pointer-events:none; }
+  #zoom video { max-width:95vw; max-height:92vh; display:none; }
   .ph .meta { padding:8px 10px 2px; font-size:.82rem; }
   .ph .meta b { display:block; }
   .ph .meta span { color:var(--muted); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -112,6 +114,8 @@
     <div class="row"><span>Valider les photos avant affichage</span><span class="sw"><input type="checkbox" id="moderation"><i></i></span></div>
     <div class="row"><span>Afficher le QR code sur le mur</span><span class="sw"><input type="checkbox" id="showQR"><i></i></span></div>
     <div class="row"><span>Autocollants sur la photo (couronne, lunettes…)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
+    <div class="row"><span>🎥 Autoriser les vidéos <small class="hint">(10 s max)</small></span><span class="sw"><input type="checkbox" id="allowVideo"><i></i></span></div>
+    <div class="row"><span>🔊 Son des vidéos sur le mur</span><span class="sw"><input type="checkbox" id="videoSound"><i></i></span></div>
     <div class="row"><span>Afficher les prénoms</span><span class="sw"><input type="checkbox" id="showNames"><i></i></span></div>
 
     <label>Adresse donnée aux invités <small class="hint">(dans le QR code)</small></label>
@@ -211,7 +215,7 @@
   <button class="big prim" id="pinOk">Entrer</button>
   <div id="pinErr" style="color:var(--err);font-weight:600;margin-top:8px"></div>
 </div></div>
-<div id="zoom"><img alt=""></div>
+<div id="zoom"><img alt=""><video controls playsinline></video></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -252,7 +256,7 @@ function fillSettings() {
   const s = data.settings;
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
-  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false;
+  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false;
   $('heroEffect').value = s.heroEffect || 'mix'; $('heroEmojis').value = s.heroEmojis || '';
   $('heroExit').value = s.heroExit || 'fly'; $('heroSeconds').value = s.heroSeconds || 6; $('hsv').textContent = $('heroSeconds').value;
   $('heroBadge').value = s.heroBadge || 'funny'; $('heroBadgeText').value = s.heroBadgeText || '';
@@ -302,7 +306,7 @@ async function doSave() {
   const sel = $('addr').value;
   const body = {
     title: $('title').value, subtitle: $('subtitle').value, theme, interval: Number($('interval').value),
-    moderation: $('moderation').checked, showQR: $('showQR').checked, showNames: $('showNames').checked, fun: $('fun').checked,
+    moderation: $('moderation').checked, showQR: $('showQR').checked, showNames: $('showNames').checked, fun: $('fun').checked, allowVideo: $('allowVideo').checked, videoSound: $('videoSound').checked,
     heroEffect: $('heroEffect').value, heroEmojis: $('heroEmojis').value, heroExit: $('heroExit').value,
     heroSeconds: Number($('heroSeconds').value), heroBadge: $('heroBadge').value, heroBadgeText: $('heroBadgeText').value,
     stickers: $('stickers').value, hats: $('hats').value,
@@ -331,7 +335,12 @@ function render() {
   by[tab].forEach((p) => {
     const c = document.createElement('div'); c.className = 'ph';
     const im = document.createElement('img'); im.src = p.url; im.loading = 'lazy';
-    im.onclick = () => { $('zoom').querySelector('img').src = p.url; $('zoom').style.display = 'flex'; };
+    im.onclick = () => {
+      const z = $('zoom'), zi = z.querySelector('img'), zv = z.querySelector('video');
+      zi.style.display = p.video ? 'none' : ''; zv.style.display = p.video ? 'block' : 'none';
+      if (p.video) { zv.src = p.video; zv.play().catch(() => {}); } else zi.src = p.url;
+      z.style.display = 'flex';
+    };
     const meta = document.createElement('div'); meta.className = 'meta';
     const b = document.createElement('b'); b.textContent = p.name || 'Anonyme';
     const sp = document.createElement('span'); sp.textContent = p.caption || '';
@@ -343,6 +352,7 @@ function render() {
     if (p.status === 'approved') btn('no', 'Retirer', 'reject');
     btn('del', '🗑', 'delete');
     c.append(im, meta, acts); list.append(c);
+    if (p.video) { const vb = document.createElement('div'); vb.className = 'vb'; vb.textContent = '▶ Vidéo'; c.append(vb); }
   });
 }
 
@@ -352,7 +362,7 @@ async function act2(id, action) {
 }
 $('approveAll').onclick = async () => { try { await api('/api/admin/approve-all', { method: 'POST' }); toast('Photos validées ✓'); } catch (_) {} };
 $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.s; document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b)); render(); };
-$('zoom').onclick = () => { $('zoom').style.display = 'none'; };
+$('zoom').onclick = (e) => { if (e.target.tagName === 'VIDEO') return; const v = $('zoom').querySelector('video'); v.pause(); v.removeAttribute('src'); $('zoom').style.display = 'none'; };
 $('exp').onclick = (e) => { e.preventDefault(); location.href = '/api/admin/export?pin=' + encodeURIComponent(PIN); };
 
 new EventSource('/api/events').addEventListener('photos', () => refresh().catch(() => {}));

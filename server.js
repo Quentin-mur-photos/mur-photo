@@ -14,6 +14,8 @@ const PHOTOS = path.join(DATA, 'photos');
 const TPL = path.join(DATA, 'templates');
 const STATE_FILE = path.join(DATA, 'state.json');
 const MAX_UPLOAD = 15 * 1024 * 1024;
+const MAX_VIDEO = 60 * 1024 * 1024;
+const VIDEO_MAX_S = 10;
 
 fs.mkdirSync(PHOTOS, { recursive: true });
 fs.mkdirSync(TPL, { recursive: true });
@@ -27,6 +29,8 @@ const DEFAULTS = {
   showQR: true,
   showNames: true,
   fun: true,
+  allowVideo: false,
+  videoSound: true,
   heroEffect: 'mix',
   heroEmojis: '🎈🎉⭐💖🍰🥳🎁🍋',
   heroEntries: ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise'],
@@ -71,6 +75,7 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 
@@ -145,7 +150,7 @@ function baseUrl() {
 }
 
 function publicPhoto(p) {
-  return { id: p.id, url: `/photos/${p.file}`, name: state.settings.showNames ? p.name : '', caption: p.caption, ts: p.ts };
+  return { id: p.id, url: `/photos/${p.file}`, video: p.video ? `/photos/${p.video}` : undefined, name: state.settings.showNames ? p.name : '', caption: p.caption, ts: p.ts };
 }
 
 function publicTemplate(t) {
@@ -179,6 +184,54 @@ function detectType(buf) {
   if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return '.png';
   if (buf.length > 12 && buf.slice(0, 4).toString() === 'RIFF' && buf.slice(8, 12).toString() === 'WEBP') return '.webp';
   return null;
+}
+
+function detectVideo(buf) {
+  if (buf.length > 12 && buf.slice(4, 8).toString('latin1') === 'ftyp') return buf.slice(8, 12).toString('latin1') === 'qt  ' ? '.mov' : '.mp4';
+  if (buf.length > 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return '.webm';
+  return null;
+}
+function findBox(buf, start, end, type) {
+  let pos = start;
+  while (pos + 8 <= end) {
+    let size = buf.readUInt32BE(pos), hdr = 8;
+    const t = buf.toString('latin1', pos + 4, pos + 8);
+    if (size === 1) { size = Number(buf.readBigUInt64BE(pos + 8)); hdr = 16; } else if (size === 0) size = end - pos;
+    if (size < hdr) return null;
+    if (t === type) return { start: pos + hdr, end: Math.min(end, pos + size) };
+    pos += size;
+  }
+  return null;
+}
+function mp4Duration(buf) { // durée lue dans l'en-tête MP4/MOV (null si introuvable)
+  try {
+    const moov = findBox(buf, 0, buf.length, 'moov'); if (!moov) return null;
+    const mv = findBox(buf, moov.start, moov.end, 'mvhd'); if (!mv) return null;
+    if (buf[mv.start] === 1) { const ts = buf.readUInt32BE(mv.start + 20); return ts ? Number(buf.readBigUInt64BE(mv.start + 24)) / ts : null; }
+    const ts = buf.readUInt32BE(mv.start + 12); return ts ? buf.readUInt32BE(mv.start + 16) / ts : null;
+  } catch (_) { return null; }
+}
+
+// Images d'aperçu envoyées juste avant une vidéo
+const posters = new Map();
+function cleanPosters() {
+  const now = Date.now();
+  for (const [id, v] of posters) if (now - v.ts > 15 * 60000) { posters.delete(id); fs.unlink(path.join(PHOTOS, v.file), () => {}); }
+}
+
+// Lecture par morceaux (indispensable pour les vidéos dans le navigateur)
+function sendRanged(req, res, file) {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) { res.writeHead(404); return res.end('Introuvable'); }
+    const base = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable' };
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (!m || (m[1] === '' && m[2] === '')) { res.writeHead(200, { ...base, 'Content-Length': st.size }); return fs.createReadStream(file).pipe(res); }
+    let a = m[1] === '' ? Math.max(0, st.size - Number(m[2])) : Number(m[1]);
+    let b = m[1] === '' || m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+    if (a > b || a >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+    res.writeHead(206, { ...base, 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'Content-Length': b - a + 1 });
+    fs.createReadStream(file, { start: a, end: b }).pipe(res);
+  });
 }
 
 function cleanText(s, max) {
@@ -250,7 +303,7 @@ function applySettings(input) {
   if (typeof input.pin === 'string' && /^[0-9A-Za-z]{3,12}$/.test(input.pin)) s.pin = input.pin;
   if (['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic', 'potpourri'].includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
-  bool('moderation'); bool('showQR'); bool('showNames'); bool('fun');
+  bool('moderation'); bool('showQR'); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound');
   const ENTRIES = ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise', 'swing', 'blur', 'roll', 'jelly', 'tv'];
   const oneOf = (k, list) => { if (list.includes(input[k])) s[k] = input[k]; };
   const emo = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].replace(/[\u0000-\u001f<>"'&\\]/g, '').trim().slice(0, max); };
@@ -281,6 +334,7 @@ const server = http.createServer(async (req, res) => {
 
       if (p.startsWith('/photos/')) {
         const file = path.basename(p);
+        if (/\.(mp4|mov|webm)$/i.test(file)) return sendRanged(req, res, path.join(PHOTOS, file));
         return sendFile(res, path.join(PHOTOS, file), { 'Cache-Control': 'public, max-age=31536000, immutable' });
       }
 
@@ -310,7 +364,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/admin/photos') {
         if (!isAdmin(req, url)) return json(res, { error: 'PIN requis' }, 401);
         const all = state.photos.slice().sort((a, b) => b.ts - a.ts)
-          .map((x) => ({ id: x.id, url: `/photos/${x.file}`, name: x.name, caption: x.caption, ts: x.ts, status: x.status }));
+          .map((x) => ({ id: x.id, url: `/photos/${x.file}`, video: x.video ? `/photos/${x.video}` : undefined, name: x.name, caption: x.caption, ts: x.ts, status: x.status }));
         return json(res, { settings: state.settings, photos: all, info: { version: appVersion(), url: baseUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
       }
 
@@ -319,7 +373,8 @@ const server = http.createServer(async (req, res) => {
         const files = state.photos.slice().sort((a, b) => a.ts - b.ts).flatMap((x, i) => {
           try {
             const safe = (x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite';
-            return [{ name: `${String(i + 1).padStart(3, '0')}_${safe}${path.extname(x.file)}`, data: fs.readFileSync(path.join(PHOTOS, x.file)) }];
+            const f = x.video || x.file;
+            return [{ name: `${String(i + 1).padStart(3, '0')}_${safe}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }];
           } catch (_) { return []; }
         });
         const zip = makeZip(files);
@@ -334,6 +389,46 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (m === 'POST') {
+      if (p === '/api/upload-poster') {
+        if (!state.settings.allowVideo) return json(res, { error: 'Les vidéos sont désactivées.' }, 403);
+        if (rateLimited(clientIp(req))) return json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429);
+        const buf = await readBody(req, 3 * 1024 * 1024);
+        const ext = detectType(buf);
+        if (!ext) return json(res, { error: 'Aperçu non supporté.' }, 415);
+        cleanPosters();
+        if (posters.size > 300) return json(res, { error: 'Réessaie dans un instant.' }, 429);
+        const id = crypto.randomBytes(6).toString('hex'), file = id + ext;
+        fs.writeFileSync(path.join(PHOTOS, file), buf);
+        posters.set(id, { file, ts: Date.now() });
+        return json(res, { poster: id });
+      }
+
+      if (p === '/api/upload' && req.headers['x-kind'] === 'video') {
+        if (!state.settings.allowVideo) return json(res, { error: 'Les vidéos sont désactivées.' }, 403);
+        if (rateLimited(clientIp(req))) return json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429);
+        const poster = posters.get(String(req.headers['x-poster'] || ''));
+        const buf = await readBody(req, MAX_VIDEO);
+        const ext = detectVideo(buf);
+        if (!ext) return json(res, { error: 'Format vidéo non supporté (MP4, MOV ou WebM).' }, 415);
+        if (!poster) return json(res, { error: 'Aperçu manquant, réessaie.' }, 400);
+        const dur = ext === '.webm' ? null : mp4Duration(buf);
+        if (dur !== null && dur > VIDEO_MAX_S + 0.8) return json(res, { error: `Vidéo trop longue (${Math.round(dur)} s) : ${VIDEO_MAX_S} secondes maximum.` }, 400);
+        const id = crypto.randomBytes(6).toString('hex'), vfile = id + ext;
+        fs.writeFileSync(path.join(PHOTOS, vfile), buf);
+        posters.delete(String(req.headers['x-poster']));
+        const photo = {
+          id, file: poster.file, video: vfile, ts: Date.now(),
+          name: cleanText(req.headers['x-name'], 30),
+          caption: cleanText(req.headers['x-caption'], 100),
+          status: state.settings.moderation ? 'pending' : 'approved',
+        };
+        state.photos.push(photo);
+        save();
+        broadcast('photos');
+        if (photo.status === 'approved') broadcast('new', publicPhoto(photo));
+        return json(res, { ok: true, status: photo.status });
+      }
+
       if (p === '/api/upload') {
         if (rateLimited(clientIp(req))) return json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429);
         const buf = await readBody(req, MAX_UPLOAD);
@@ -405,6 +500,7 @@ const server = http.createServer(async (req, res) => {
           else if (mm[2] === 'reject') photo.status = 'rejected';
           else {
             fs.unlink(path.join(PHOTOS, photo.file), () => {});
+            if (photo.video) fs.unlink(path.join(PHOTOS, photo.video), () => {});
             state.photos.splice(idx, 1);
           }
           save(); broadcast('photos');
@@ -415,7 +511,7 @@ const server = http.createServer(async (req, res) => {
 
     res.writeHead(404); res.end('Introuvable');
   } catch (err) {
-    if (err && err.code === 413) { try { json(res, { error: 'Photo trop lourde (15 Mo max).' }, 413); } catch (_) {} return; }
+    if (err && err.code === 413) { try { json(res, { error: 'Fichier trop lourd.' }, 413); } catch (_) {} return; }
     console.error(err);
     try { json(res, { error: 'Erreur serveur' }, 500); } catch (_) {}
   }

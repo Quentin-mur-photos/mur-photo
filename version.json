@@ -1,14 +1,14 @@
 {
-  "build": 5,
-  "version": "1.4",
-  "notes": "Pot-pourri : une tuile par photo, regroupement auto ; cadres photo (templates) pour les invités",
+  "build": 6,
+  "version": "1.5",
+  "notes": "Vidéos de 10 s max activables depuis l'administration",
   "files": {
-    "LISEZ-MOI.md": "4df9427a4e824ade5aa35ebcdf8b511112db5bc698267f8592144069fa5ee96d",
-    "public/admin.html": "9f040f3a04af58210c2c527f29b0e8cb2ae13b55a450ec327ab485cd95936bc5",
+    "LISEZ-MOI.md": "75d24937a6e1c0407bd0d6e4684d8e6a49543d75b8d89d3f37ef557b03968283",
+    "public/admin.html": "b9c17e3569afa05dbeff1c9c649c703978198e511e3d8fb41e22a958b1d40525",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
-    "public/upload.html": "66c22723da2a7dfb1622083e38764859d02b262f463f6d4ec4d65d908e39499c",
-    "public/wall.html": "3ab63d93f0ec87af1903625b687e92fdac785c3af3d35a6189a2886e9c69537e",
-    "server.js": "23088f159c3efbf176f2f1658389ee8dc5aba9a495244a3e76f05bf4c62737e2",
+    "public/upload.html": "b67dbc56d323ba3ad0d5d4d3c951ce1367cb7b92d1e4be2b27ecbfbced67b343",
+    "public/wall.html": "c58530f831254210d938b11dbedf77fa191845d215992e14e70bdfab0cf06e11",
+    "server.js": "14d0eed46da43eb8694f7f387f358332228cdffcb2385e875fc687f71113cc12",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }
