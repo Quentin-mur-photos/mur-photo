@@ -170,7 +170,7 @@
 
   /* ---------- Nouvelle photo (tous thèmes) ---------- */
   #hero { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center;
-    background: rgba(10,5,25,.8); backdrop-filter: blur(8px); perspective: 1400px; padding-top: 10vh; }
+    background: rgba(10,5,25,.88); perspective: 1400px; padding-top: 10vh; }
   #hero.on { display: flex; animation: fadein .5s; }
   #hero.on.bye { animation: fadeout .6s ease-in forwards; }
   @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
@@ -216,7 +216,7 @@
     animation-timing-function: cubic-bezier(.2,1.8,.4,1), ease-in-out; animation-iteration-count: 1, infinite; animation-fill-mode: backwards, none; }
   @keyframes stpop { from { transform: scale(0) rotate(-60deg); opacity: 0; } to { transform: scale(1) rotate(var(--sr)); opacity: 1; } }
   @keyframes stwig { 0%, 100% { transform: rotate(var(--sr)); } 50% { transform: rotate(calc(var(--sr) + 14deg)) scale(1.08); } }
-  #confetti { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+  #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 90; pointer-events: none; }
 </style>
 </head>
 <body class="empty">
@@ -773,25 +773,38 @@ function runHero() {
 }
 
 let burstId = 0;
+const sprites = {};
+function sprite(e, size) { // emoji dessiné une seule fois, puis simplement recopié
+  const k = e + size;
+  if (sprites[k]) return sprites[k];
+  const c = document.createElement('canvas'), n = Math.ceil(size * 1.5);
+  c.width = c.height = n;
+  const x = c.getContext('2d'); x.font = `${size}px serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, n / 2, n / 2);
+  return (sprites[k] = c);
+}
 function burst(effect) {
-  const id = ++burstId, c = $('confetti'), ctx = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
+  const id = ++burstId, c = $('confetti'), ctx = c.getContext('2d');
+  const K = Math.min(1, 960 / innerWidth);            // résolution réduite sur grand écran
+  const W = c.width = Math.round(innerWidth * K), H = c.height = Math.round(innerHeight * K);
+  const U = H / 720;                                  // taille de référence
   const cols = ['#ff3d9a', '#ffd23d', '#3dffb0', '#3db7ff', '#b13dff', '#ff7a3d', '#ffffff'];
-  const emojis = gl(settings.heroEmojis, EMO);
+  const emojis = gl(settings.heroEmojis, EMO).slice(0, 24);
   const ef = effect === 'mix' ? pick(['confetti', 'emoji', 'rain', 'hearts', 'snow', 'fireworks']) : effect;
   ctx.clearRect(0, 0, W, H);
   if (ef === 'none') return;
   const ps = [];
-  const P = (o) => ps.push(Object.assign({ x: W / 2, y: H * .62, vx: 0, vy: 0, g: .55, s: 10, r: Math.random() * 6, vr: 0, life: 220, age: 0, delay: 0, kind: 'rect', c: pick(cols), e: '' }, o));
-  const explode = () => ({ vx: (Math.random() - .5) * 26, vy: -Math.random() * 24 - 6, vr: (Math.random() - .5) * .45 });
-  if (ef === 'confetti') for (let i = 0; i < 160; i++) P({ ...explode(), s: 7 + Math.random() * 9 });
-  else if (ef === 'emoji') for (let i = 0; i < 60; i++) P({ ...explode(), kind: 'emoji', e: pick(emojis), s: 18 + Math.random() * 14 });
-  else if (ef === 'rain') for (let i = 0; i < 70; i++) P({ kind: 'emoji', e: pick(emojis), x: rand(0, W), y: -rand(0, H * .8), vx: rand(-1, 1), vy: rand(3, 7), g: .02, s: 12 + Math.random() * 10, vr: rand(-.03, .03), life: 420 });
-  else if (ef === 'hearts') for (let i = 0; i < 45; i++) P({ kind: 'emoji', e: pick(['❤️', '💖', '💕', '💗', '💘']), x: rand(0, W), y: H + rand(0, H * .6), vy: -rand(3, 6.5), g: 0, s: 11 + Math.random() * 10, sway: rand(0, 6.28), vr: rand(-.02, .02), life: 460 });
-  else if (ef === 'snow') for (let i = 0; i < 90; i++) P({ kind: 'emoji', e: '❄️', x: rand(0, W), y: -rand(0, H), vx: rand(-.6, .6), vy: rand(1.5, 3.5), g: 0, s: 7 + Math.random() * 9, vr: rand(-.02, .02), sway: rand(0, 6.28), life: 520 });
+  const P = (o) => ps.push(Object.assign({ x: W / 2, y: H * .62, vx: 0, vy: 0, g: .55 * U, s: 10 * U, r: Math.random() * 6, vr: 0, life: 200, age: 0, delay: 0, kind: 'rect', c: pick(cols), e: '' }, o));
+  const explode = () => ({ vx: (Math.random() - .5) * 26 * U, vy: (-Math.random() * 24 - 6) * U, vr: (Math.random() - .5) * .45 });
+  const E = (list, size) => { const e = pick(list); return { e, img: sprite(e, Math.round(size * U)) }; };
+  if (ef === 'confetti') for (let i = 0; i < 90; i++) P({ ...explode(), s: (7 + Math.random() * 9) * U });
+  else if (ef === 'emoji') for (let i = 0; i < 28; i++) P({ ...explode(), kind: 'emoji', ...E(emojis, 36 + Math.random() * 22) });
+  else if (ef === 'rain') for (let i = 0; i < 32; i++) P({ kind: 'emoji', ...E(emojis, 30 + Math.random() * 20), x: rand(0, W), y: -rand(0, H * .8), vx: rand(-1, 1) * U, vy: rand(3, 7) * U, g: .02, vr: rand(-.03, .03), life: 380 });
+  else if (ef === 'hearts') for (let i = 0; i < 24; i++) P({ kind: 'emoji', ...E(['❤️', '💖', '💕', '💗', '💘'], 28 + Math.random() * 20), x: rand(0, W), y: H + rand(0, H * .6), vy: -rand(3, 6.5) * U, g: 0, sway: rand(0, 6.28), vr: rand(-.02, .02), life: 420 });
+  else if (ef === 'snow') for (let i = 0; i < 45; i++) P({ kind: 'emoji', ...E(['❄️'], 16 + Math.random() * 20), x: rand(0, W), y: -rand(0, H), vx: rand(-.6, .6) * U, vy: rand(1.5, 3.5) * U, g: 0, vr: rand(-.02, .02), sway: rand(0, 6.28), life: 480 });
   else if (ef === 'fireworks') {
-    for (let b = 0; b < 6; b++) {
+    for (let b = 0; b < 5; b++) {
       const bx = rand(W * .15, W * .85), by = rand(H * .12, H * .55), col = pick(cols.slice(0, 6));
-      for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283, sp = rand(3, 8); P({ kind: 'dot', x: bx, y: by, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .09, s: 3 + Math.random() * 3, c: col, life: 85, delay: b * 26 }); }
+      for (let i = 0; i < 28; i++) { const a = (i / 28) * 6.283, sp = rand(3, 8) * U; P({ kind: 'dot', x: bx, y: by, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .09 * U, s: (3 + Math.random() * 3) * U, c: col, life: 80, delay: b * 26 }); }
     }
   }
   let f = 0;
@@ -805,15 +818,20 @@ function burst(effect) {
       const t = q.age - q.delay;
       if (t > q.life) continue;
       alive++;
-      q.vy += q.g; q.x += q.vx + (q.sway !== undefined ? Math.sin(t * .05 + q.sway) * 1.2 : 0); q.y += q.vy; q.vx *= .992; q.r += q.vr;
-      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (q.life - t) / 25));
-      ctx.translate(q.x, q.y); ctx.rotate(q.r);
-      if (q.kind === 'emoji') { ctx.font = `${q.s * 2.2}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.e, 0, 0); }
-      else if (q.kind === 'dot') { ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(0, 0, q.s, 0, 6.283); ctx.fill(); }
-      else { ctx.fillStyle = q.c; ctx.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2); }
-      ctx.restore();
+      q.vy += q.g; q.x += q.vx + (q.sway !== undefined ? Math.sin(t * .05 + q.sway) * 1.2 * U : 0); q.y += q.vy; q.vx *= .992; q.r += q.vr;
+      ctx.globalAlpha = Math.max(0, Math.min(1, (q.life - t) / 25));
+      if (q.kind === 'emoji') {
+        const im = q.img, cs = Math.cos(q.r), sn = Math.sin(q.r);
+        ctx.setTransform(cs, sn, -sn, cs, q.x, q.y); ctx.drawImage(im, -im.width / 2, -im.height / 2);
+      } else if (q.kind === 'dot') {
+        ctx.setTransform(1, 0, 0, 1, q.x, q.y); ctx.fillStyle = q.c; ctx.fillRect(-q.s, -q.s, q.s * 2, q.s * 2);
+      } else {
+        const cs = Math.cos(q.r), sn = Math.sin(q.r);
+        ctx.setTransform(cs, sn, -sn, cs, q.x, q.y); ctx.fillStyle = q.c; ctx.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2);
+      }
     }
-    if (alive && ++f < 700) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    if (alive && ++f < 600) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
   })();
 }
 
