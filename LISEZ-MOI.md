@@ -48,6 +48,14 @@ Double-clique sur **`mises-a-jour.bat`** pour : vérifier maintenant, **revenir 
 
 Depuis un autre appareil que le PC, l'administration demande le **PIN** (par défaut `1234`, à changer dans les réglages).
 
+## Cadres photo (templates)
+
+Dans l'administration, section **🖼️ Cadres photo** : ajoute une image de cadre (idéalement un **PNG avec des trous transparents** : les zones sont alors détectées toutes seules ; sinon tu dessines les rectangles à la main). Les invités voient alors un bouton **🖼️ Cadres** sur leur téléphone : ils choisissent un cadre, touchent chaque zone pour y mettre une photo (glisser pour recadrer), puis envoient. Le résultat arrive sur le mur comme une photo normale (avec modération si elle est activée).
+
+## Thème Pot-pourri
+
+Chaque photo n'apparaît qu'une seule fois. Quand une nouvelle photo est validée, tout se mélange puis se réorganise automatiquement en une nouvelle forme.
+
 ## Quand une photo est validée
 
 Elle s'affiche en grand avec des confettis et le prénom de l'invité, puis rejoint le thème en cours.

@@ -11,10 +11,12 @@ const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
 const DATA = path.join(ROOT, 'data');
 const PHOTOS = path.join(DATA, 'photos');
+const TPL = path.join(DATA, 'templates');
 const STATE_FILE = path.join(DATA, 'state.json');
 const MAX_UPLOAD = 15 * 1024 * 1024;
 
 fs.mkdirSync(PHOTOS, { recursive: true });
+fs.mkdirSync(TPL, { recursive: true });
 
 const DEFAULTS = {
   title: 'Joyeux anniversaire !',
@@ -38,11 +40,12 @@ const DEFAULTS = {
   publicUrl: '',
 };
 
-let state = { settings: { ...DEFAULTS }, photos: [] };
+let state = { settings: { ...DEFAULTS }, photos: [], templates: [] };
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   state.settings = { ...DEFAULTS, ...(saved.settings || {}) };
   state.photos = Array.isArray(saved.photos) ? saved.photos : [];
+  state.templates = Array.isArray(saved.templates) ? saved.templates : [];
 } catch (_) { /* premier lancement */ }
 
 // Une adresse de tunnel d'une session précédente n'est plus valable
@@ -143,6 +146,23 @@ function baseUrl() {
 
 function publicPhoto(p) {
   return { id: p.id, url: `/photos/${p.file}`, name: state.settings.showNames ? p.name : '', caption: p.caption, ts: p.ts };
+}
+
+function publicTemplate(t) {
+  return { id: t.id, name: t.name, url: `/templates/${t.file}`, w: t.w, h: t.h, overlay: !!t.overlay, slots: t.slots };
+}
+
+function applyTemplate(t, input) {
+  const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+  if (typeof input.name === 'string') t.name = cleanText(input.name, 40) || 'Cadre';
+  if (Number.isFinite(input.w) && Number.isFinite(input.h)) { t.w = Math.round(num(input.w, 1, 10000)); t.h = Math.round(num(input.h, 1, 10000)); }
+  if (typeof input.overlay === 'boolean') t.overlay = input.overlay;
+  if (Array.isArray(input.slots)) {
+    t.slots = input.slots.slice(0, 6).map((q) => {
+      const x = num(q && q.x, 0, 1), y = num(q && q.y, 0, 1);
+      return { x: +x.toFixed(4), y: +y.toFixed(4), w: +num(q && q.w, .03, 1 - x).toFixed(4), h: +num(q && q.h, .03, 1 - y).toFixed(4) };
+    }).filter((q) => q.w >= .03 && q.h >= .03);
+  }
 }
 
 function approvedPhotos() {
@@ -264,6 +284,15 @@ const server = http.createServer(async (req, res) => {
         return sendFile(res, path.join(PHOTOS, file), { 'Cache-Control': 'public, max-age=31536000, immutable' });
       }
 
+      if (p.startsWith('/templates/')) {
+        return sendFile(res, path.join(TPL, path.basename(p)), { 'Cache-Control': 'public, max-age=31536000, immutable' });
+      }
+      if (p === '/api/templates') return json(res, { templates: state.templates.filter((t) => t.slots.length && t.w).map(publicTemplate) });
+      if (p === '/api/admin/templates') {
+        if (!isAdmin(req, url)) return json(res, { error: 'PIN requis' }, 401);
+        return json(res, { templates: state.templates.map(publicTemplate) });
+      }
+
       if (p === '/api/photos') return json(res, { settings: publicSettings(), photos: approvedPhotos() });
 
       if (p === '/api/info') {
@@ -333,6 +362,30 @@ const server = http.createServer(async (req, res) => {
           const body = JSON.parse((await readBody(req, 100000)).toString() || '{}');
           applySettings(body);
           return json(res, { ok: true, settings: state.settings });
+        }
+        if (p === '/api/admin/templates') { // ajout d'un cadre (image brute)
+          const buf = await readBody(req, 10 * 1024 * 1024);
+          const ext = detectType(buf);
+          if (!ext) return json(res, { error: 'Format non supporté (PNG, JPEG ou WebP).' }, 415);
+          if (state.templates.length >= 12) return json(res, { error: '12 cadres maximum : supprime-en un d\'abord.' }, 400);
+          const id = crypto.randomBytes(5).toString('hex'), file = id + ext;
+          fs.writeFileSync(path.join(TPL, file), buf);
+          const t = { id, file, name: cleanText(req.headers['x-name'], 40) || 'Cadre', w: 0, h: 0, overlay: false, slots: [] };
+          state.templates.push(t); save(); broadcast('templates');
+          return json(res, publicTemplate(t));
+        }
+        const tm = p.match(/^\/api\/admin\/templates\/([0-9a-f]+)(\/delete)?$/);
+        if (tm) {
+          const idx = state.templates.findIndex((t) => t.id === tm[1]);
+          if (idx < 0) return json(res, { error: 'Cadre introuvable' }, 404);
+          if (tm[2]) {
+            fs.unlink(path.join(TPL, state.templates[idx].file), () => {});
+            state.templates.splice(idx, 1);
+          } else {
+            applyTemplate(state.templates[idx], JSON.parse((await readBody(req, 100000)).toString() || '{}'));
+          }
+          save(); broadcast('templates');
+          return json(res, { ok: true, template: state.templates[idx] ? publicTemplate(state.templates[idx]) : null });
         }
         if (p === '/api/admin/preview') { broadcast('preview'); return json(res, { ok: true }); }
 

@@ -35,6 +35,18 @@
   .msg { margin-top:14px; padding: 12px 14px; border-radius: 12px; font-weight:600; display:none; }
   .msg.ok { display:block; background:#e5f8ed; color:#0e7a3f; }
   .msg.err { display:block; background:#fde7ea; color:#a3243a; }
+  .modes { display:none; gap:8px; margin-top:18px; }
+  .modes button { flex:1; padding:12px 6px; border:2px solid #e6e1f2; background:#faf9fd; border-radius:14px; font-weight:800; font-size:.95rem; color:var(--ink); cursor:pointer; }
+  .modes button.on { border-color: var(--bg2); background:#efe9ff; color: var(--bg2); }
+  .tpls { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+  .tpls button { border:3px solid #e6e1f2; background:#faf9fd; border-radius:16px; padding:8px; cursor:pointer; font-weight:700; color:var(--ink); font-size:.85rem; }
+  .tpls button:active { border-color: var(--bg2); }
+  .tpls .im { aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:10px; margin-bottom:6px;
+    background:repeating-conic-gradient(#ece8f6 0 25%,#fff 0 50%) 0 0/14px 14px; }
+  .tpls img { max-width:100%; max-height:100%; display:block; }
+  #fcv { width:100%; display:block; border-radius:14px; touch-action:none; background:#f3f0fa; margin-top:10px; box-shadow:0 4px 16px rgba(30,0,80,.15); }
+  .fhint { font-size:.88rem; color:var(--muted); margin-top:8px; text-align:center; }
+  .link { background:none; border:0; color:var(--bg2); font-weight:700; padding:8px 0; cursor:pointer; font-size:.9rem; }
   .bar { height:8px; border-radius:6px; background:#ece8f6; overflow:hidden; margin-top:14px; display:none; }
   .bar i { display:block; height:100%; width:0; background: linear-gradient(90deg, var(--bg1), var(--bg2)); transition: width .25s; }
 </style>
@@ -51,6 +63,9 @@
     <label for="caption">Un petit mot <small>(facultatif)</small></label>
     <input id="caption" type="text" maxlength="100" placeholder="Ex : Quelle soirée !">
 
+    <div class="modes" id="modeBar"><button id="mPhoto" class="on">📷 Photos</button><button id="mFrame">🖼️ Cadres</button></div>
+
+    <div id="photoBox">
     <label style="margin-top:18px">Tes photos</label>
     <label class="pick" for="file">
       <span class="big">📷</span>
@@ -62,6 +77,22 @@
     <div class="thumbs" id="thumbs"></div>
     <div class="bar" id="bar"><i id="barfill"></i></div>
     <button class="send" id="send" disabled>Envoyer sur le mur</button>
+    </div>
+
+    <div id="frameBox" style="display:none">
+      <div id="tplPick">
+        <label style="margin-top:18px">Choisis un cadre</label>
+        <div class="tpls" id="tplList"></div>
+      </div>
+      <div id="composer" style="display:none">
+        <label style="margin-top:18px" id="fTitle">Ton cadre</label>
+        <canvas id="fcv"></canvas>
+        <div class="fhint" id="fhint"></div>
+        <button class="link" id="fBack">← Choisir un autre cadre</button>
+        <button class="send" id="fSend" style="margin-top:6px" disabled>Envoyer sur le mur</button>
+      </div>
+      <input id="slotFile" type="file" accept="image/*">
+    </div>
     <div class="msg" id="msg"></div>
   </div>
 </div>
@@ -153,6 +184,133 @@ $('send').addEventListener('click', async () => {
   }
   items = []; // permet d'en renvoyer d'autres
   $('send').disabled = true; $('send').textContent = 'Envoyer d\'autres photos';
+});
+
+// ================= Cadres =================
+let TPLS = [], curT = null, tImg = null, slots = [], activeSlot = -1, mode = 'photo';
+function setMode(m) {
+  mode = m;
+  $('photoBox').style.display = m === 'photo' ? '' : 'none';
+  $('frameBox').style.display = m === 'frame' ? '' : 'none';
+  $('mPhoto').classList.toggle('on', m === 'photo'); $('mFrame').classList.toggle('on', m === 'frame');
+  setMsg('');
+}
+$('mPhoto').onclick = () => setMode('photo');
+$('mFrame').onclick = () => setMode('frame');
+
+async function loadTemplates() {
+  try { TPLS = (await (await fetch('/api/templates', { cache: 'no-store' })).json()).templates || []; } catch (_) { TPLS = []; }
+  $('modeBar').style.display = TPLS.length ? 'flex' : 'none';
+  if (!TPLS.length && mode === 'frame') setMode('photo');
+  const box = $('tplList'); box.innerHTML = '';
+  TPLS.forEach((t) => {
+    const b = document.createElement('button');
+    b.innerHTML = '<div class="im"><img alt=""></div><span></span>';
+    b.querySelector('img').src = t.url; b.querySelector('span').textContent = `${t.name} · ${t.slots.length} photo${t.slots.length > 1 ? 's' : ''}`;
+    b.onclick = () => pickTemplate(t);
+    box.append(b);
+  });
+}
+loadTemplates();
+
+async function pickTemplate(t) {
+  const im = new Image();
+  await new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; im.src = t.url; }).catch(() => {});
+  if (!im.naturalWidth) { setMsg('Impossible de charger ce cadre.', 'err'); return; }
+  curT = t; tImg = im; setMsg('');
+  slots = t.slots.map((q) => ({ ...q, src: null, fx: .5, fy: .5 }));
+  $('tplPick').style.display = 'none'; $('composer').style.display = ''; $('fTitle').textContent = t.name;
+  render(true); updateFrameUi();
+}
+$('fBack').onclick = () => { $('composer').style.display = 'none'; $('tplPick').style.display = ''; curT = null; };
+
+function dims(s, W, H) {
+  const w = s.w * W, h = s.h * H, x = s.x * W, y = s.y * H;
+  if (!s.src) return { x, y, w, h };
+  const k = Math.max(w / s.src.width, h / s.src.height), dw = s.src.width * k, dh = s.src.height * k;
+  return { x, y, w, h, dw, dh };
+}
+// Dessine le cadre + les photos. preview=true : repères pour les zones vides
+function render(preview, cv, W) {
+  cv = cv || $('fcv'); W = W || 900;
+  const H = Math.round(W * tImg.naturalHeight / tImg.naturalWidth);
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  if (!curT.overlay) c.drawImage(tImg, 0, 0, W, H);
+  slots.forEach((s) => {
+    const d = dims(s, W, H);
+    if (s.src) { c.save(); c.beginPath(); c.rect(d.x, d.y, d.w, d.h); c.clip(); c.drawImage(s.src, d.x - (d.dw - d.w) * s.fx, d.y - (d.dh - d.h) * s.fy, d.dw, d.dh); c.restore(); }
+    else if (preview !== false) { c.fillStyle = '#e8e0ff'; c.fillRect(d.x, d.y, d.w, d.h); }
+  });
+  if (curT.overlay) c.drawImage(tImg, 0, 0, W, H);
+  if (preview !== false) slots.forEach((s, i) => {
+    if (s.src) return;
+    const d = dims(s, W, H), r = Math.min(d.w, d.h) * .18;
+    c.fillStyle = '#7b4bff'; c.beginPath(); c.arc(d.x + d.w / 2, d.y + d.h / 2, r, 0, 6.283); c.fill();
+    c.fillStyle = '#fff'; c.font = `bold ${r * 1.6}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('+', d.x + d.w / 2, d.y + d.h / 2 + r * .08);
+  });
+}
+function updateFrameUi() {
+  const n = slots.filter((s) => s.src).length;
+  $('fhint').textContent = n < slots.length ? `Touche une zone pour y mettre une photo (${n}/${slots.length})` : 'Fais glisser une photo pour la recadrer, touche-la pour la changer.';
+  $('fSend').disabled = n < slots.length;
+}
+
+// touche / glisse sur le cadre
+let fdrag = null;
+const fpos = (e) => { const r = $('fcv').getBoundingClientRect(), cv = $('fcv'); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+$('fcv').addEventListener('pointerdown', (e) => {
+  if (!curT) return; const p = fpos(e), W = $('fcv').width, H = $('fcv').height;
+  const i = slots.findIndex((s) => p.x >= s.x * W && p.x <= (s.x + s.w) * W && p.y >= s.y * H && p.y <= (s.y + s.h) * H);
+  if (i < 0) return;
+  fdrag = { i, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false };
+  $('fcv').setPointerCapture(e.pointerId); e.preventDefault();
+});
+$('fcv').addEventListener('pointermove', (e) => {
+  if (!fdrag) return; const p = fpos(e), s = slots[fdrag.i];
+  if (Math.hypot(p.x - fdrag.sx, p.y - fdrag.sy) > 14) fdrag.moved = true;
+  if (fdrag.moved && s.src) {
+    const W = $('fcv').width, H = $('fcv').height, d = dims(s, W, H), rx = d.dw - d.w, ry = d.dh - d.h;
+    if (rx > 1) s.fx = Math.min(1, Math.max(0, s.fx - (p.x - fdrag.lx) / rx));
+    if (ry > 1) s.fy = Math.min(1, Math.max(0, s.fy - (p.y - fdrag.ly) / ry));
+    render(true);
+  }
+  fdrag.lx = p.x; fdrag.ly = p.y;
+});
+$('fcv').addEventListener('pointerup', () => {
+  if (fdrag && !fdrag.moved) { activeSlot = fdrag.i; $('slotFile').click(); }
+  fdrag = null;
+});
+$('fcv').addEventListener('pointercancel', () => { fdrag = null; });
+
+$('slotFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || activeSlot < 0) return;
+  try {
+    let bmp; try { bmp = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch (_) { bmp = await createImageBitmap(f); }
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const s = slots[activeSlot]; s.src = c; s.fx = .5; s.fy = .5;
+    render(true); updateFrameUi(); setMsg('');
+  } catch (_) { setMsg('Cette photo ne peut pas être lue. Essaie-en une autre.', 'err'); }
+});
+
+$('fSend').addEventListener('click', async () => {
+  if (!curT) return;
+  const name = $('name').value.trim(), caption = $('caption').value.trim();
+  try { localStorage.setItem('guestName', name); } catch (_) {}
+  $('fSend').disabled = true; setMsg('Envoi…');
+  try {
+    const out = document.createElement('canvas'), k = 1600 / Math.max(tImg.naturalWidth, tImg.naturalHeight);
+    render(false, out, Math.round(tImg.naturalWidth * k));
+    const blob = await new Promise((res) => out.toBlob(res, 'image/jpeg', 0.88));
+    const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption) }, body: blob });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Échec de l\'envoi');
+    setMsg(j.status === 'pending' ? 'Merci ! Ton cadre sera affiché dès validation 🎉' : 'Envoyé ! Regarde le grand écran 🎉', 'ok');
+    slots.forEach((s) => { s.src = null; s.fx = s.fy = .5; });
+    render(true); updateFrameUi();
+  } catch (err) { setMsg(err.message || 'Échec de l\'envoi. Réessaie.', 'err'); updateFrameUi(); }
 });
 </script>
 </body>

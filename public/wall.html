@@ -514,8 +514,10 @@ const themes = {
   },
 
   potpourri() {
-    const N = 90, SHAPES = ['heart', 'star', 'smiley', 'spiral', 'flower', 'disc', 'ring'];
-    let tiles = [], alive = true, tm = 0, last = '', wrap = null;
+    const N_MAX = 90, SHAPES = ['heart', 'star', 'smiley', 'spiral', 'flower', 'disc', 'ring'];
+    const tiles = new Map(); // une seule tuile par photo
+    let alive = true, tm = 0, rt = 0, last = '', wrap = null, forced = new URLSearchParams(location.search).get('shape');
+    const all = () => Array.from(tiles.values());
     const polyIn = (x, y, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) { if ((v[i][1] > y) !== (v[j][1] > y) && x < (v[j][0] - v[i][0]) * (y - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) c = !c; } return c; };
     const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .46 : 1.05; return [Math.cos(a) * r, Math.sin(a) * r + .06]; });
     const INSIDE = {
@@ -525,32 +527,33 @@ const themes = {
       disc: (x, y) => Math.hypot(x, y) <= 1,
       ring: (x, y) => { const r = Math.hypot(x, y); return r <= 1 && r >= .55; },
     };
-    function fill(inside) { // grille en quinconce, la plus grosse qui tienne dans N tuiles
+    function fill(inside, n) { // grille en quinconce la plus grosse qui tienne dans n tuiles
       let best = [];
       for (let d = .62; d > .08; d -= .005) {
         const pts = [], rh = d * .866;
         for (let r = 0, y = -1.1; y <= 1.1; y += rh, r++) for (let x = -1.1 + (r % 2 ? d / 2 : 0); x <= 1.1; x += d) if (inside(x, y)) pts.push([x, y]);
-        if (pts.length > N) break;      // trop de tuiles : on garde la grille précédente
+        if (pts.length > n) break;
         best = pts;
       }
       return best;
     }
-    function points(name) {
-      if (INSIDE[name]) return fill(INSIDE[name]);
-      const pts = [];
-      if (name === 'smiley') {
+    function points(name, n) {
+      if (n < 8) { // très peu de photos : petit groupe au centre
+        if (n === 1) return { pts: [[0, 0]], size: .9 };
+        return { pts: Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 - 1.57; return [Math.cos(a) * .5, Math.sin(a) * .5]; }), size: Math.min(.85, 1.9 / Math.sqrt(n * 1.6)) };
+      }
+      let pts = [];
+      if (INSIDE[name]) pts = fill(INSIDE[name], n);
+      else if (name === 'smiley') {
         for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; pts.push([Math.cos(a), Math.sin(a)]); }
         for (const ex of [-.4, .4]) for (const dx of [-.12, .12]) for (const dy of [-.46, -.22]) pts.push([ex + dx, dy]);
         for (let i = 0; i < 7; i++) { const a = (.5 + i / 6 * 2.1); pts.push([Math.cos(a) * .6, Math.sin(a) * .5 + .08]); }
       } else { // spirale
         let th = .5, r = 0;
-        while (pts.length < N) { r = .03 + th * .062; if (r > 1) break; pts.push([Math.cos(th) * r, Math.sin(th) * r]); th += .21 / Math.max(r, .12); }
+        while (pts.length < n) { r = .03 + th * .062; if (r > 1) break; pts.push([Math.cos(th) * r, Math.sin(th) * r]); th += .21 / Math.max(r, .12); }
       }
-      return pts;
-    }
-    function sizeOf(pts) { // taille de tuile = distance médiane au plus proche voisin
-      const nn = pts.map((a, i) => { let m = 9; pts.forEach((b, j) => { if (i !== j) m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1])); }); return m; }).sort((a, b) => a - b);
-      return Math.min(.34, nn[nn.length >> 1] * 1.14);
+      const nn = pts.map((a, i) => { let m = 9; pts.forEach((b, j) => { if (i !== j) m = Math.min(m, Math.hypot(a[0] - b[0], a[1] - b[1])); }); return m; }).sort((x, y) => x - y);
+      return { pts, size: Math.min(n < 40 ? .62 : .34, (nn[nn.length >> 1] || .3) * 1.14) };
     }
     const B = () => innerHeight * .1; // taille de base d'une tuile
     function put(t, x, y, rot, size, op, ms, delay) {
@@ -559,63 +562,66 @@ const themes = {
       e.opacity = op;
       e.transform = `translate(${(x - B() / 2).toFixed(1)}px,${(y - B() / 2).toFixed(1)}px) rotate(${rot.toFixed(1)}deg) scale(${(size / B()).toFixed(3)})`;
     }
-    function scatter(ms) {
-      const W = innerWidth, H = innerHeight;
-      tiles.forEach((t) => put(t, rand(W * .03, W * .97), rand(H * .1, H * .96), rand(-220, 220), H * rand(.09, .17), 1, ms + rand(0, 700), rand(0, 500)));
-    }
+    const scatterOne = (t, ms) => { const W = innerWidth, H = innerHeight; put(t, rand(W * .03, W * .97), rand(H * .1, H * .96), rand(-220, 220), H * rand(.09, .17), 1, ms + rand(0, 700), rand(0, 500)); };
+    const scatter = (ms) => all().forEach((t) => scatterOne(t, ms));
     function form(name) {
-      const W = innerWidth, H = innerHeight, Rr = Math.min(W * .34, H * .355), cx = W * .47, cy = H * .55;
-      const pts = points(name), u = sizeOf(pts);
-      shuffle(pts.slice()); // ordre aléatoire d'attribution des places
-      const spots = shuffle(pts.slice());
-      tiles.forEach((t, i) => {
-        if (i < spots.length) put(t, cx + spots[i][0] * Rr, cy + spots[i][1] * Rr, rand(-5, 5), u * Rr, 1, 1700 + rand(0, 600), rand(0, 700));
-        else put(t, rand(W * .03, W * .97), rand(H * .1, H * .96), rand(-40, 40), H * .06, .35, 2200, rand(0, 600)); // tuiles en trop : petites, en retrait
+      const W = innerWidth, H = innerHeight, Rr = Math.min(W * .34, H * .355), cx = W * .47, cy = H * .55, ts = all();
+      const { pts, size } = points(name, ts.length), spots = shuffle(pts.slice());
+      ts.forEach((t, i) => {
+        if (i < spots.length) put(t, cx + spots[i][0] * Rr, cy + spots[i][1] * Rr, rand(-5, 5), size * Rr, 1, 1700 + rand(0, 600), rand(0, 700));
+        else put(t, rand(W * .03, W * .97), rand(H * .1, H * .96), rand(-40, 40), H * .06, .35, 2200, rand(0, 600));
       });
     }
-    function assign(t, p, pop) {
-      t.p = p; t.in.style.backgroundImage = `url("${p.url}")`;
-      const z = photos.length >= 24 || Math.random() < .5 ? 100 : rand(150, 250);
-      t.in.style.backgroundSize = z <= 100 ? 'cover' : `${z.toFixed(0)}%`;
-      t.in.style.backgroundPosition = z <= 100 ? 'center' : `${rand(10, 90).toFixed(0)}% ${rand(10, 90).toFixed(0)}%`;
-      if (pop) { t.in.classList.remove('pop'); void t.in.offsetWidth; t.in.classList.add('pop'); t.el.style.zIndex = 20; setTimeout(() => { t.in.classList.remove('pop'); t.el.style.zIndex = ''; }, 1050); }
+    function pop(t) {
+      t.in.classList.remove('pop'); void t.in.offsetWidth; t.in.classList.add('pop'); t.el.style.zIndex = 20;
+      setTimeout(() => { t.in.classList.remove('pop'); t.el.style.zIndex = ''; }, 1050);
     }
-    function reshuffle() { const o = shuffle(photos.slice()); if (o.length) tiles.forEach((t, i) => assign(t, o[i % o.length], false)); }
+    function makeTile(p) {
+      const el = div('pp'), inn = document.createElement('i');
+      el.style.width = el.style.height = B() + 'px'; el.style.opacity = 0;
+      inn.style.backgroundImage = `url("${p.url}")`; el.append(inn); wrap.append(el);
+      const t = { el, in: inn, id: p.id }; tiles.set(p.id, t); scatterOne(t, 0);
+      return t;
+    }
+    function ensure(list) { // une tuile par photo ; renvoie true si la composition a changé
+      if (!wrap) return false;
+      const want = list.slice().sort((a, b) => b.ts - a.ts).slice(0, N_MAX), ids = new Set(want.map((q) => q.id));
+      let changed = false;
+      for (const [id, t] of tiles) if (!ids.has(id)) { tiles.delete(id); t.el.style.opacity = 0; setTimeout(() => t.el.remove(), 1500); changed = true; }
+      want.forEach((q) => { if (!tiles.has(q.id)) { makeTile(q); changed = true; } });
+      return changed;
+    }
     function build() {
-      if (tiles.length || !photos.length || !alive) return;
+      if (wrap || !photos.length || !alive) return;
       wrap = div('ppwrap'); stage.append(wrap);
-      for (let i = 0; i < N; i++) {
-        const el = div('pp'), inn = document.createElement('i');
-        el.style.width = el.style.height = B() + 'px'; el.append(inn); wrap.append(el);
-        tiles.push({ el, in: inn, p: null });
-      }
-      reshuffle(); scatter(0);
-      const q = new URLSearchParams(location.search).get('shape');
-      tm = setTimeout(() => nextShape(q && SHAPES.includes(q) ? q : null), 600);
+      ensure(photos); scatter(0);
+      tm = setTimeout(() => nextShape(forced && SHAPES.includes(forced) ? forced : null), 700);
     }
     function nextShape(force) {
       if (!alive) return;
-      let name = force; while (!name || name === last) name = pick(SHAPES);
+      clearTimeout(tm);
+      let name = force; while (!name || (name === last && SHAPES.length > 1)) name = pick(SHAPES);
+      if (tiles.size < 24 && name === 'smiley') name = 'heart';
       last = name; form(name);
       const hold = Math.max(6, (settings.interval || 6) * 1.4) * 1000;
-      tm = setTimeout(() => {
-        scatter(2200);
-        tm = setTimeout(() => { reshuffle(); tm = setTimeout(() => nextShape(), 2800); }, 2400);
-      }, 2600 + hold);
+      tm = setTimeout(() => { scatter(2200); tm = setTimeout(() => nextShape(), 4600); }, 2600 + hold);
+    }
+    function regroup() { // nouvelle photo : tout se mélange puis se réorganise
+      clearTimeout(tm); scatter(1600);
+      tm = setTimeout(() => nextShape(), 2300);
     }
     return {
       mount() { build(); },
-      show(p, isNew) {
-        if (!tiles.length) return;
-        if (isNew) shuffle(tiles.slice()).slice(0, 5).forEach((t) => assign(t, p, true));
-        else assign(pick(tiles), p, true);
+      show(p) { // met la photo en avant (nouvelle ou tour de rôle) sans jamais la dupliquer
+        if (!wrap) return;
+        if (!tiles.has(p.id) && ensure(photos)) { clearTimeout(rt); rt = setTimeout(regroup, 300); return; }
+        const t = tiles.get(p.id); if (t) pop(t);
       },
       sync(list) {
-        if (!tiles.length) { build(); return; }
-        const ids = new Set(list.map((q) => q.id));
-        tiles.forEach((t) => { if (!t.p || !ids.has(t.p.id)) { const q = pick(list); if (q) assign(t, q, false); } });
+        if (!wrap) { build(); return; }
+        if (ensure(list)) { clearTimeout(rt); rt = setTimeout(regroup, 1200); }
       },
-      unmount() { alive = false; clearTimeout(tm); },
+      unmount() { alive = false; clearTimeout(tm); clearTimeout(rt); },
     };
   },
 

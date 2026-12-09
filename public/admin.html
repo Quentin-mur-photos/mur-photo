@@ -59,6 +59,19 @@
   .checks { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
   .checks label { display:flex; gap:6px; align-items:center; font-weight:500; margin:0; font-size:.85rem; cursor:pointer; }
   .mini { font-size:.8rem; margin-top:8px; } .mini a { color:var(--p); font-weight:600; }
+  .tplgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:12px; }
+  .tpl { border:2px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; display:flex; flex-direction:column; }
+  .tpl .im { aspect-ratio:1; display:flex; align-items:center; justify-content:center; background:repeating-conic-gradient(#e9e5f4 0 25%,#fff 0 50%) 0 0/16px 16px; }
+  .tpl .im img { max-width:100%; max-height:100%; display:block; }
+  .tpl .meta { padding:8px 10px 2px; font-size:.82rem; } .tpl .meta b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tpl .meta .warn { color:#c97a00; font-weight:600; }
+  .tpl .acts button { background:#ece8f6; color:var(--ink); } .tpl .acts button.del { background:var(--err); color:#fff; }
+  .modal { position:fixed; inset:0; background:rgba(36,27,58,.8); display:none; align-items:flex-start; justify-content:center; z-index:97; padding:16px; overflow:auto; }
+  .modal .mbox { background:#fff; border-radius:18px; padding:18px; width:min(760px,100%); }
+  #tplCv { width:100%; display:block; border-radius:10px; touch-action:none; cursor:crosshair; margin-top:10px; background:#eee; }
+  .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .btnrow button { flex:1; min-width:140px; border:0; border-radius:10px; padding:10px; font-weight:700; cursor:pointer; background:#ece8f6; color:var(--ink); }
+  .chk { display:flex; gap:8px; align-items:center; font-weight:600; margin-top:12px; font-size:.88rem; }
   hr.sep { border:0; border-top:1px solid var(--line); margin:20px 0 4px; }
 </style>
 </head>
@@ -166,7 +179,31 @@
     <button class="big soft" id="approveAll" style="margin:0 0 12px">✓ Tout valider</button>
     <div class="grid" id="list"></div>
   </section>
+
+  <section class="card" id="tplCard" style="grid-column:1/-1">
+    <h2>🖼️ Cadres photo (templates)</h2>
+    <div class="mini" style="margin-top:-6px;margin-bottom:10px">Ajoute des cadres : les invités en choisissent un sur leur téléphone, y placent 2 ou 3 photos, et le résultat arrive sur le mur. Idéal : une image <b>PNG avec des trous transparents</b> (les zones sont alors détectées toutes seules). Une image normale marche aussi : tu dessines les zones à la main.</div>
+    <label class="big soft" for="tplAdd" style="display:block;text-align:center;cursor:pointer;margin-top:0">➕ Ajouter un cadre</label>
+    <input type="file" id="tplAdd" accept="image/png,image/jpeg,image/webp" style="display:none">
+    <div class="tplgrid" id="tplList"></div>
+  </section>
 </main>
+
+<div class="modal" id="tplEd"><div class="mbox">
+  <h2>🖼️ Modifier le cadre</h2>
+  <label>Nom du cadre</label>
+  <input type="text" id="tplName" maxlength="40">
+  <canvas id="tplCv"></canvas>
+  <div class="mini">Les <b>zones</b> sont les emplacements où l'invité posera une photo (2 ou 3 conseillées). <b>Fais glisser</b> sur l'image pour dessiner une zone, <b>touche</b> une zone pour la sélectionner.</div>
+  <div class="btnrow">
+    <button id="tplDetect">🔍 Détecter les zones transparentes</button>
+    <button id="tplDelSlot">🗑 Supprimer la zone choisie</button>
+    <button id="tplClear">Tout effacer</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="tplOver"> Le cadre passe devant les photos (PNG avec zones transparentes)</label>
+  <div class="mini" id="tplInfo"></div>
+  <div class="btnrow"><button id="tplCancel">Annuler</button><button id="tplSave" style="background:linear-gradient(90deg,var(--p2),var(--p));color:#fff">Enregistrer le cadre</button></div>
+</div></div>
 
 <div id="lock"><div class="box">
   <h2>🔒 Code PIN</h2>
@@ -182,7 +219,7 @@
 const $ = (id) => document.getElementById(id);
 let PIN = ''; try { PIN = sessionStorage.getItem('pin') || ''; } catch (_) {}
 let data = { settings: {}, photos: [], info: { addresses: [], url: '' } };
-let tab = 'pending', theme = 'polaroid', settingsLoaded = false;
+let tab = 'pending', theme = 'polaroid', settingsLoaded = false, tplLoaded = false;
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 1800); }
 
@@ -199,12 +236,13 @@ $('pinOk').onclick = () => {
   PIN = $('pinInput').value.trim();
   try { sessionStorage.setItem('pin', PIN); } catch (_) {}
   $('lock').style.display = 'none';
-  settingsLoaded = false; refresh().catch(() => askPin('Code incorrect'));
+  settingsLoaded = false; tplLoaded = false; refresh().catch(() => askPin('Code incorrect'));
 };
 $('pinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pinOk').click(); });
 
 async function refresh() {
   data = await api('/api/admin/photos');
+  if (!tplLoaded) { tplLoaded = true; loadTpls().catch(() => { tplLoaded = false; }); }
   if (!settingsLoaded) { fillSettings(); settingsLoaded = true; }
   render();
 }
@@ -319,6 +357,129 @@ $('exp').onclick = (e) => { e.preventDefault(); location.href = '/api/admin/expo
 
 new EventSource('/api/events').addEventListener('photos', () => refresh().catch(() => {}));
 refresh().catch(() => {});
+
+// ================= Cadres photo (templates) =================
+let tpls = [];
+async function loadTpls() { tpls = (await api('/api/admin/templates')).templates || []; renderTpls(); }
+function renderTpls() {
+  const box = $('tplList'); box.innerHTML = '';
+  if (!tpls.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Aucun cadre pour l\'instant.</div>'; return; }
+  tpls.forEach((t) => {
+    const d = document.createElement('div'); d.className = 'tpl';
+    const ok = t.slots.length > 0;
+    d.innerHTML = `<div class="im"><img alt=""></div><div class="meta"><b></b><span class="${ok ? '' : 'warn'}">${ok ? t.slots.length + ' zone' + (t.slots.length > 1 ? 's' : '') + ' photo' : '⚠️ aucune zone : invisible pour les invités'}</span></div>
+      <div class="acts"><button class="ed">✏️ Modifier</button><button class="del">🗑</button></div>`;
+    d.querySelector('img').src = t.url; d.querySelector('b').textContent = t.name;
+    d.querySelector('.ed').onclick = () => openEditor(t);
+    const del = d.querySelector('.del'); let armed = 0;
+    del.onclick = async () => {
+      if (!armed) { armed = 1; del.textContent = 'Sûr ?'; setTimeout(() => { armed = 0; del.textContent = '🗑'; }, 2500); return; }
+      await api(`/api/admin/templates/${t.id}/delete`, { method: 'POST', body: '{}' }); toast('Cadre supprimé'); loadTpls();
+    };
+    box.append(d);
+  });
+}
+const loadImg = (src) => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('image illisible')); im.src = src; });
+
+// Détecte les zones transparentes (hors bords de l'image) d'un PNG
+function detectSlots(img) {
+  const S = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(2, Math.round(img.naturalWidth * S)), h = Math.max(2, Math.round(img.naturalHeight * S));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+  const a = x.getImageData(0, 0, w, h).data, m = new Uint8Array(w * h); let tr = 0;
+  for (let i = 0; i < w * h; i++) if (a[i * 4 + 3] < 40) { m[i] = 1; tr++; }
+  const seen = new Uint8Array(w * h), comps = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!m[i] || seen[i]) continue;
+    let minx = w, miny = h, maxx = 0, maxy = 0, n = 0, border = false; const st = [i]; seen[i] = 1;
+    while (st.length) {
+      const k = st.pop(), px = k % w, py = (k / w) | 0; n++;
+      if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
+      if (px === 0 || py === 0 || px === w - 1 || py === h - 1) border = true;
+      if (px > 0 && m[k - 1] && !seen[k - 1]) { seen[k - 1] = 1; st.push(k - 1); }
+      if (px < w - 1 && m[k + 1] && !seen[k + 1]) { seen[k + 1] = 1; st.push(k + 1); }
+      if (py > 0 && m[k - w] && !seen[k - w]) { seen[k - w] = 1; st.push(k - w); }
+      if (py < h - 1 && m[k + w] && !seen[k + w]) { seen[k + w] = 1; st.push(k + w); }
+    }
+    if (!border && n > w * h * .015) comps.push({ n, x: minx / w, y: miny / h, w: (maxx - minx + 1) / w, h: (maxy - miny + 1) / h });
+  }
+  const slots = comps.sort((p, q) => q.n - p.n).slice(0, 6).sort((p, q) => (Math.abs(p.y - q.y) > .08 ? p.y - q.y : p.x - q.x))
+    .map((q) => ({ x: +q.x.toFixed(4), y: +q.y.toFixed(4), w: +q.w.toFixed(4), h: +q.h.toFixed(4) }));
+  return { slots, overlay: tr > w * h * .004 };
+}
+
+$('tplAdd').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    toast('Envoi du cadre…');
+    const img = await loadImg(URL.createObjectURL(f));
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const small = await loadImg(cv.toDataURL('image/png'));
+    const det = detectSlots(small);
+    const blob = await new Promise((r) => cv.toBlob(r, det.overlay ? 'image/png' : 'image/jpeg', .92));
+    const r = await fetch('/api/admin/templates', { method: 'POST', headers: { 'x-pin': PIN, 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(f.name.replace(/\.[^.]+$/, '')) }, body: blob });
+    const t = await r.json(); if (!r.ok) throw new Error(t.error || 'Échec de l\'envoi');
+    const m = await api(`/api/admin/templates/${t.id}`, { method: 'POST', body: JSON.stringify({ w: cv.width, h: cv.height, overlay: det.overlay, slots: det.slots }) });
+    await loadTpls(); toast(det.slots.length ? `${det.slots.length} zone(s) détectée(s) ✓` : 'Dessine maintenant les zones photo');
+    openEditor(m.template);
+  } catch (err) { toast(err.message || 'Erreur'); }
+};
+
+// ----- éditeur de zones -----
+let ed = null; const cvE = $('tplCv');
+function drawEd() {
+  const c = cvE.getContext('2d'), W = cvE.width, H = cvE.height;
+  const q = 16; for (let y = 0; y < H; y += q) for (let x = 0; x < W; x += q) { c.fillStyle = ((x / q + y / q) & 1) ? '#fff' : '#e9e5f4'; c.fillRect(x, y, q, q); }
+  c.drawImage(ed.img, 0, 0, W, H);
+  const rects = ed.slots.concat(ed.tmp ? [ed.tmp] : []);
+  rects.forEach((s, i) => {
+    const sel = i === ed.sel, x = s.x * W, y = s.y * H, w = s.w * W, h = s.h * H;
+    c.fillStyle = sel ? 'rgba(255,45,149,.38)' : 'rgba(123,75,255,.28)'; c.fillRect(x, y, w, h);
+    c.lineWidth = sel ? 4 : 2.5; c.strokeStyle = sel ? '#ff2d95' : '#7b4bff'; c.strokeRect(x, y, w, h);
+    c.fillStyle = '#fff'; c.strokeStyle = '#241b3a'; c.lineWidth = 4; c.font = 'bold 22px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.strokeText(String(i + 1), x + w / 2, y + h / 2); c.fillText(String(i + 1), x + w / 2, y + h / 2);
+  });
+  $('tplInfo').textContent = ed.slots.length ? `${ed.slots.length} zone${ed.slots.length > 1 ? 's' : ''} photo.` : 'Aucune zone : dessine au moins un rectangle.';
+}
+async function openEditor(t) {
+  const img = await loadImg(t.url + '?v=' + Date.now());
+  const maxW = Math.min(700, innerWidth - 70), maxH = innerHeight * .55, k = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+  cvE.width = Math.round(img.naturalWidth * k); cvE.height = Math.round(img.naturalHeight * k);
+  ed = { t, img, slots: t.slots.map((q) => ({ ...q })), sel: -1, tmp: null };
+  $('tplName').value = t.name; $('tplOver').checked = !!t.overlay;
+  $('tplEd').style.display = 'flex'; drawEd();
+}
+const edPos = (e) => { const r = cvE.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
+let edDrag = null;
+cvE.addEventListener('pointerdown', (e) => { if (!ed) return; edDrag = { a: edPos(e) }; cvE.setPointerCapture(e.pointerId); e.preventDefault(); });
+cvE.addEventListener('pointermove', (e) => {
+  if (!edDrag) return; const b = edPos(e), a = edDrag.a;
+  if (Math.hypot(b.x - a.x, b.y - a.y) > .02) { edDrag.moved = true; ed.tmp = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }; ed.sel = ed.slots.length; drawEd(); }
+});
+cvE.addEventListener('pointerup', (e) => {
+  if (!edDrag) return; const a = edDrag.a;
+  if (edDrag.moved && ed.tmp && ed.tmp.w > .04 && ed.tmp.h > .04) {
+    if (ed.slots.length >= 6) toast('6 zones maximum'); else { ed.slots.push({ x: +ed.tmp.x.toFixed(4), y: +ed.tmp.y.toFixed(4), w: +ed.tmp.w.toFixed(4), h: +ed.tmp.h.toFixed(4) }); ed.sel = ed.slots.length - 1; }
+  } else { // simple touche : sélectionne la zone touchée
+    ed.sel = -1; for (let i = ed.slots.length - 1; i >= 0; i--) { const s = ed.slots[i]; if (a.x >= s.x && a.x <= s.x + s.w && a.y >= s.y && a.y <= s.y + s.h) { ed.sel = i; break; } }
+  }
+  ed.tmp = null; edDrag = null; drawEd();
+});
+$('tplDelSlot').onclick = () => { if (ed && ed.sel >= 0 && ed.sel < ed.slots.length) { ed.slots.splice(ed.sel, 1); ed.sel = -1; drawEd(); } else toast('Touche d\'abord une zone'); };
+$('tplClear').onclick = () => { if (ed) { ed.slots = []; ed.sel = -1; drawEd(); } };
+$('tplDetect').onclick = () => {
+  if (!ed) return; const d = detectSlots(ed.img);
+  if (d.slots.length) { ed.slots = d.slots; $('tplOver').checked = true; ed.sel = -1; drawEd(); toast(`${d.slots.length} zone(s) détectée(s)`); }
+  else toast('Aucune zone transparente trouvée : dessine-les à la main');
+};
+$('tplCancel').onclick = () => { $('tplEd').style.display = 'none'; ed = null; };
+$('tplSave').onclick = async () => {
+  if (!ed) return;
+  await api(`/api/admin/templates/${ed.t.id}`, { method: 'POST', body: JSON.stringify({ name: $('tplName').value, overlay: $('tplOver').checked, slots: ed.slots, w: ed.img.naturalWidth, h: ed.img.naturalHeight }) });
+  $('tplEd').style.display = 'none'; ed = null; toast('Cadre enregistré ✓'); loadTpls();
+};
 </script>
 </body>
 </html>

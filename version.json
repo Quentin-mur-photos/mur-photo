@@ -1,14 +1,14 @@
 {
-  "build": 4,
-  "version": "1.3",
-  "notes": "Nouveau thème Pot-pourri : les photos se mélangent puis forment des cœurs, étoiles, smileys, spirales, fleurs",
+  "build": 5,
+  "version": "1.4",
+  "notes": "Pot-pourri : une tuile par photo, regroupement auto ; cadres photo (templates) pour les invités",
   "files": {
-    "LISEZ-MOI.md": "f27562ff96937b5ff959810651a6bd57c51abfa3dab68b3d7973ca89c33cf2aa",
-    "public/admin.html": "b4228dabdf79bce591adedd63a9cff6d3689dcf2061322df0298bc3b2101e170",
+    "LISEZ-MOI.md": "4df9427a4e824ade5aa35ebcdf8b511112db5bc698267f8592144069fa5ee96d",
+    "public/admin.html": "9f040f3a04af58210c2c527f29b0e8cb2ae13b55a450ec327ab485cd95936bc5",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
-    "public/upload.html": "898d65ffa8720d21588ed5115f66a92a5a0d18f35b062e5377e533380192c1e2",
-    "public/wall.html": "1baa3a7a0939252e1735611e1c474649fe6b500aabc914c4453af654f19b48eb",
-    "server.js": "42c0cee18ec8a31008a2287e4f17316f97d7edeb053ac77dc5be51a4ad673e4a",
+    "public/upload.html": "66c22723da2a7dfb1622083e38764859d02b262f463f6d4ec4d65d908e39499c",
+    "public/wall.html": "3ab63d93f0ec87af1903625b687e92fdac785c3af3d35a6189a2886e9c69537e",
+    "server.js": "23088f159c3efbf176f2f1658389ee8dc5aba9a495244a3e76f05bf4c62737e2",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }
