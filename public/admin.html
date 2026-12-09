@@ -53,6 +53,13 @@
   .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:12px; font-weight:600; opacity:0; transition:.3s; pointer-events:none; z-index:100; }
   .toast.on { opacity:1; }
   small.hint { color:var(--muted); font-weight:400; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .chips button { border:0; background:#ece8f6; border-radius:8px; font-size:1.25rem; padding:3px 6px; cursor:pointer; }
+  .chips button:hover { background:#dcd2f7; }
+  .checks { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+  .checks label { display:flex; gap:6px; align-items:center; font-weight:500; margin:0; font-size:.85rem; cursor:pointer; }
+  .mini { font-size:.8rem; margin-top:8px; } .mini a { color:var(--p); font-weight:600; }
+  hr.sep { border:0; border-top:1px solid var(--line); margin:20px 0 4px; }
 </style>
 </head>
 <body>
@@ -90,7 +97,7 @@
 
     <div class="row"><span>Valider les photos avant affichage</span><span class="sw"><input type="checkbox" id="moderation"><i></i></span></div>
     <div class="row"><span>Afficher le QR code sur le mur</span><span class="sw"><input type="checkbox" id="showQR"><i></i></span></div>
-    <div class="row"><span>Animations rigolotes (autocollants, emojis)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
+    <div class="row"><span>Autocollants sur la photo (couronne, lunettes…)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
     <div class="row"><span>Afficher les prénoms</span><span class="sw"><input type="checkbox" id="showNames"><i></i></span></div>
 
     <label>Adresse donnée aux invités <small class="hint">(dans le QR code)</small></label>
@@ -99,6 +106,52 @@
 
     <label>Code PIN d'administration <small class="hint">(pour y accéder depuis un téléphone)</small></label>
     <input type="text" id="pin" maxlength="12">
+
+    <hr class="sep">
+    <h2 style="margin-top:16px">🎬 Animation d'arrivée d'une photo</h2>
+
+    <label>Effet de fête</label>
+    <select id="heroEffect">
+      <option value="mix">🎲 Surprise (au hasard)</option><option value="confetti">🎊 Confettis</option>
+      <option value="emoji">🥳 Explosion d'emojis</option><option value="rain">🌧️ Pluie d'emojis</option>
+      <option value="hearts">💖 Cœurs qui montent</option><option value="snow">❄️ Neige</option>
+      <option value="fireworks">🎆 Feux d'artifice</option><option value="none">🚫 Aucun</option>
+    </select>
+
+    <label>Emojis utilisés <small class="hint">(explosion et pluie d'emojis)</small></label>
+    <input type="text" id="heroEmojis" maxlength="200">
+    <div class="chips" id="emojiChips"></div>
+    <div class="mini"><a href="#" id="clearEmojis">Effacer</a></div>
+
+    <label>Façons d'arriver <small class="hint">(une au hasard parmi celles cochées)</small></label>
+    <div class="checks" id="entries"></div>
+    <div class="mini"><a href="#" id="allEntries">Tout cocher</a> · <a href="#" id="noEntries">Tout décocher</a></div>
+
+    <label>Façon de repartir</label>
+    <select id="heroExit">
+      <option value="fly">✈️ Envol vers le coin</option><option value="fade">🌫️ Fondu</option>
+      <option value="shrink">🔬 Rétrécit</option><option value="spin">🌀 Tourbillon</option>
+      <option value="drop">⬇️ Chute</option><option value="up">⬆️ Montée</option>
+      <option value="random">🎲 Au hasard</option>
+    </select>
+
+    <label>Durée d'affichage en grand : <span id="hsv"></span> s</label>
+    <input type="range" id="heroSeconds" min="3" max="15" step="1">
+
+    <label>Bandeau en haut</label>
+    <select id="heroBadge">
+      <option value="funny">😄 Messages rigolos au hasard</option><option value="simple">Simple : « Nouvelle photo de Léa ! »</option>
+      <option value="custom">✏️ Mon propre texte</option><option value="none">🚫 Aucun bandeau</option>
+    </select>
+    <input type="text" id="heroBadgeText" maxlength="80" style="margin-top:8px;display:none" placeholder="Ex : 🎉 {prenom} nous gâte !">
+    <div class="mini" id="badgeHelp" style="display:none">Écris <b>{prenom}</b> là où le prénom doit apparaître.</div>
+
+    <label>Autocollants <small class="hint">(posés sur la photo, si activés plus haut)</small></label>
+    <input type="text" id="stickers" maxlength="200">
+    <label>Chapeaux <small class="hint">(posés au-dessus de la photo)</small></label>
+    <input type="text" id="hats" maxlength="100">
+
+    <button class="big soft" id="preview">▶ Tester sur le mur</button>
 
     <button class="big prim" id="save">Enregistrer les réglages</button>
   </section>
@@ -161,6 +214,13 @@ function fillSettings() {
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
   $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false;
+  $('heroEffect').value = s.heroEffect || 'mix'; $('heroEmojis').value = s.heroEmojis || '';
+  $('heroExit').value = s.heroExit || 'fly'; $('heroSeconds').value = s.heroSeconds || 6; $('hsv').textContent = $('heroSeconds').value;
+  $('heroBadge').value = s.heroBadge || 'funny'; $('heroBadgeText').value = s.heroBadgeText || '';
+  $('stickers').value = s.stickers || ''; $('hats').value = s.hats || '';
+  const ents = new Set(s.heroEntries || ['pop']);
+  document.querySelectorAll('#entries input').forEach((c) => { c.checked = ents.has(c.value); });
+  badgeUi();
   $('pin').value = s.pin; theme = s.theme; markTheme();
   const sel = $('addr'); sel.innerHTML = '';
   const addrs = data.info.addresses || [];
@@ -173,21 +233,50 @@ function fillSettings() {
 const markTheme = () => document.querySelectorAll('#themes button').forEach((b) => b.classList.toggle('on', b.dataset.t === theme));
 $('themes').onclick = (e) => { const b = e.target.closest('button'); if (b) { theme = b.dataset.t; markTheme(); } };
 $('interval').oninput = () => { $('ivl').textContent = $('interval').value; };
+
+// ----- animation d'arrivée -----
+const ENT = [['pop', 'Apparition'], ['spin', 'Vrille'], ['drop', 'Chute avec rebonds'], ['flip', 'Retournement'], ['zoom', 'Zoom choc'], ['slide', 'Glissade'],
+  ['rise', 'Montée du bas'], ['swing', 'Balancier'], ['blur', 'Flou puis net'], ['roll', 'Roulade'], ['jelly', 'Gélatine'], ['tv', 'Vieille télé']];
+const CHIPS = ['🎈', '🎉', '⭐', '💖', '🍰', '🥳', '🎁', '🍋', '🦄', '🔥', '🌸', '🎂', '🥂', '🍕', '🐣', '🎸', '🌈', '😎', '🍾', '🎊', '🐶', '🚀', '🍓', '🏆'];
+ENT.forEach(([v, name]) => {
+  const l = document.createElement('label'), c = document.createElement('input');
+  c.type = 'checkbox'; c.value = v; l.append(c, document.createTextNode(name)); $('entries').append(l);
+});
+CHIPS.forEach((e) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = e;
+  b.onclick = () => { $('heroEmojis').value += e; };
+  $('emojiChips').append(b);
+});
+$('clearEmojis').onclick = (e) => { e.preventDefault(); $('heroEmojis').value = ''; };
+$('allEntries').onclick = (e) => { e.preventDefault(); document.querySelectorAll('#entries input').forEach((c) => { c.checked = true; }); };
+$('noEntries').onclick = (e) => { e.preventDefault(); document.querySelectorAll('#entries input').forEach((c) => { c.checked = false; }); };
+$('heroSeconds').oninput = () => { $('hsv').textContent = $('heroSeconds').value; };
+function badgeUi() { const c = $('heroBadge').value === 'custom'; $('heroBadgeText').style.display = c ? 'block' : 'none'; $('badgeHelp').style.display = c ? 'block' : 'none'; }
+$('heroBadge').onchange = badgeUi;
+$('preview').onclick = async () => {
+  if (!(await doSave())) return;
+  try { await api('/api/admin/preview', { method: 'POST' }); toast('Animation lancée sur le mur ▶'); } catch (_) {}
+};
 $('addr').onchange = () => { $('publicUrl').style.display = $('addr').value === '__custom' ? 'block' : 'none'; };
 
-$('save').onclick = async () => {
+async function doSave() {
   const sel = $('addr').value;
   const body = {
     title: $('title').value, subtitle: $('subtitle').value, theme, interval: Number($('interval').value),
     moderation: $('moderation').checked, showQR: $('showQR').checked, showNames: $('showNames').checked, fun: $('fun').checked,
+    heroEffect: $('heroEffect').value, heroEmojis: $('heroEmojis').value, heroExit: $('heroExit').value,
+    heroSeconds: Number($('heroSeconds').value), heroBadge: $('heroBadge').value, heroBadgeText: $('heroBadgeText').value,
+    stickers: $('stickers').value, hats: $('hats').value,
+    heroEntries: Array.from(document.querySelectorAll('#entries input:checked')).map((c) => c.value),
     publicUrl: sel === '__custom' ? $('publicUrl').value : sel, pin: $('pin').value.trim(),
   };
   try {
     const r = await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
     PIN = r.settings.pin; try { sessionStorage.setItem('pin', PIN); } catch (_) {}
-    toast('Réglages enregistrés ✓');
-  } catch (_) {}
-};
+    toast('Réglages enregistrés ✓'); return true;
+  } catch (_) { return false; }
+}
+$('save').onclick = doSave;
 
 function render() {
   const by = { pending: [], approved: [], rejected: [] };

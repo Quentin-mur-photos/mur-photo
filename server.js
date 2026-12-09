@@ -25,6 +25,15 @@ const DEFAULTS = {
   showQR: true,
   showNames: true,
   fun: true,
+  heroEffect: 'mix',
+  heroEmojis: '🎈🎉⭐💖🍰🥳🎁🍋',
+  heroEntries: ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise'],
+  heroExit: 'fly',
+  heroSeconds: 6,
+  heroBadge: 'funny',
+  heroBadgeText: '📸 Nouvelle photo de {prenom} !',
+  stickers: '🕶️🥳😎🎈🌟🦄🤡🎉🍕🐣💖🔥🎸🍋🍾',
+  hats: '👑🎩🎓🪩🎀',
   pin: '1234',
   publicUrl: '',
 };
@@ -222,6 +231,18 @@ function applySettings(input) {
   if (['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic'].includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
   bool('moderation'); bool('showQR'); bool('showNames'); bool('fun');
+  const ENTRIES = ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise', 'swing', 'blur', 'roll', 'jelly', 'tv'];
+  const oneOf = (k, list) => { if (list.includes(input[k])) s[k] = input[k]; };
+  const emo = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].replace(/[\u0000-\u001f<>"'&\\]/g, '').trim().slice(0, max); };
+  oneOf('heroEffect', ['mix', 'confetti', 'emoji', 'rain', 'hearts', 'snow', 'fireworks', 'none']);
+  oneOf('heroExit', ['fly', 'fade', 'shrink', 'spin', 'drop', 'up', 'random']);
+  oneOf('heroBadge', ['funny', 'simple', 'custom', 'none']);
+  emo('heroEmojis', 200); emo('stickers', 200); emo('hats', 100); emo('heroBadgeText', 80);
+  if (Array.isArray(input.heroEntries)) {
+    const ok = input.heroEntries.filter((x) => ENTRIES.includes(x));
+    s.heroEntries = ok.length ? ok : ['pop'];
+  }
+  if (Number.isFinite(input.heroSeconds)) s.heroSeconds = Math.min(15, Math.max(3, Math.round(input.heroSeconds)));
   save();
   broadcast('settings');
 }
@@ -313,6 +334,8 @@ const server = http.createServer(async (req, res) => {
           applySettings(body);
           return json(res, { ok: true, settings: state.settings });
         }
+        if (p === '/api/admin/preview') { broadcast('preview'); return json(res, { ok: true }); }
+
         if (p === '/api/admin/approve-all') {
           for (const x of state.photos) {
             if (x.status === 'pending') { x.status = 'approved'; broadcast('new', publicPhoto(x)); }

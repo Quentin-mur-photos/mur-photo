@@ -178,9 +178,24 @@
   #hero .card { position: relative; background: #fff; padding: 1.6vh 1.6vh 6.4vh; box-shadow: 0 3vh 10vh rgba(0,0,0,.65); transform: rotate(-2deg); }
   #hero.on .card { animation-name: var(--hin), wig; animation-duration: 1.2s, 2.6s; animation-timing-function: cubic-bezier(.2,1.1,.3,1), ease-in-out;
     animation-delay: 0s, 1.3s; animation-iteration-count: 1, infinite; animation-fill-mode: both, none; }
-  #hero.on.bye .card { animation: hout .7s ease-in forwards; }
+  #hero.on.bye .card { animation: var(--hout) .7s ease-in forwards; }
   #hero.v0 { --hin: hin0; } #hero.v1 { --hin: hin1; } #hero.v2 { --hin: hin2; } #hero.v3 { --hin: hin3; }
   #hero.v4 { --hin: hin4; } #hero.v5 { --hin: hin5; } #hero.v6 { --hin: hin6; }
+  #hero.x0 { --hout: hout; } #hero.x1 { --hout: hout1; } #hero.x2 { --hout: hout2; } #hero.x3 { --hout: hout3; } #hero.x4 { --hout: hout4; } #hero.x5 { --hout: hout5; }
+  #hero.v7 { --hin: hin7; } #hero.v8 { --hin: hin8; } #hero.v9 { --hin: hin9; } #hero.v10 { --hin: hin10; } #hero.v11 { --hin: hin11; }
+  #hero.v7 .card { transform-origin: 50% -25%; }
+  @keyframes hin7 { 0% { opacity: 0; transform: rotate(-80deg); } 10% { opacity: 1; } 30% { transform: rotate(40deg); } 55% { transform: rotate(-22deg); } 75% { transform: rotate(10deg); } 100% { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin8 { from { opacity: 0; filter: blur(40px); transform: scale(1.5) rotate(-2deg); } to { opacity: 1; filter: blur(0); transform: rotate(-2deg); } }
+  @keyframes hin9 { from { opacity: 1; transform: translateX(-120vw) rotate(-720deg); } to { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin10 { 0% { opacity: 0; transform: scale(0) rotate(-2deg); } 30% { opacity: 1; transform: scale(.4,1.5) rotate(-2deg); } 50% { transform: scale(1.3,.7) rotate(-2deg); }
+    70% { transform: scale(.9,1.1) rotate(-2deg); } 100% { opacity: 1; transform: rotate(-2deg); } }
+  @keyframes hin11 { 0% { opacity: 1; transform: scale(1.4,.01) rotate(-2deg); filter: brightness(5); } 50% { transform: scale(1.1,.05) rotate(-2deg); filter: brightness(3); }
+    70% { transform: scale(1,1.08) rotate(-2deg); filter: brightness(1.6); } 100% { opacity: 1; transform: rotate(-2deg); filter: none; } }
+  @keyframes hout1 { to { opacity: 0; } }
+  @keyframes hout2 { to { opacity: 0; transform: scale(.1) rotate(-2deg); } }
+  @keyframes hout3 { to { opacity: 0; transform: scale(0) rotate(720deg); } }
+  @keyframes hout4 { to { opacity: 1; transform: translateY(120vh) rotate(25deg); } }
+  @keyframes hout5 { to { opacity: 1; transform: translateY(-120vh) rotate(-10deg); } }
   @keyframes wig { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) scale(1.02); } }
   @keyframes hin0 { from { opacity: 0; transform: scale(.3) rotate(-14deg); } to { opacity: 1; transform: rotate(-2deg); } }
   @keyframes hin1 { from { opacity: 0; transform: scale(.05) rotate(-900deg); } to { opacity: 1; transform: rotate(-2deg); } }
@@ -688,10 +703,19 @@ async function loadInfo() {
 }
 
 /* ---- Annonce d'une nouvelle photo ---- */
-const HERO_N = 7;
+const ENTRIES = ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise', 'swing', 'blur', 'roll', 'jelly', 'tv'];
+const EXITS = ['fly', 'fade', 'shrink', 'spin', 'drop', 'up'];
 const STICK = ['🕶️', '🥳', '😎', '🎈', '🌟', '🦄', '🤡', '🎉', '🍕', '🐣', '💖', '🔥', '🎸', '🍋', '🍾'];
 const HATS = ['👑', '🎩', '🎓', '🪩', '🎀'];
 const EMO = ['🎈', '🎉', '⭐', '💖', '🍰', '🥳', '🎁', '🍋'];
+const pick = (a) => a[(Math.random() * a.length) | 0];
+// découpe une chaîne d'emojis en emojis (un emoji peut compter plusieurs caractères)
+function gl(str, fallback) {
+  try {
+    const a = Array.from(new Intl.Segmenter().segment(String(str || ''))).map((x) => x.segment).filter((x) => x.trim());
+    return a.length ? a : fallback;
+  } catch (_) { return fallback; }
+}
 
 function enqueueHero(p) {
   if (!photos.some((x) => x.id === p.id)) photos.push(p);
@@ -701,16 +725,26 @@ function enqueueHero(p) {
 }
 
 function addStickers(card) {
-  const hat = div('sticker', HATS[(Math.random() * HATS.length) | 0]);
+  const hat = div('sticker', pick(gl(settings.hats, HATS)));
   hat.style.cssText = 'top:-9.5vh;left:50%;margin-left:-5.5vh;--sr:-8deg;--sd:.8s';
   card.append(hat);
   const pos = shuffle(['top:-4vh;left:-6vh', 'top:-4vh;right:-6vh', 'bottom:-1vh;left:-6vh', 'bottom:-1vh;right:-6vh']).slice(0, 2);
-  const em = shuffle(STICK);
+  const em = shuffle(gl(settings.stickers, STICK));
   pos.forEach((ps, i) => {
-    const st = div('sticker', em[i]);
+    const st = div('sticker', em[i % em.length]);
     st.style.cssText = `${ps};--sr:${rand(-25, 25).toFixed(0)}deg;--sd:${(1 + i * .25).toFixed(2)}s`;
     card.append(st);
   });
+}
+
+function badgeText(st, n) {
+  const mode = st.heroBadge || 'funny';
+  if (mode === 'none') return '';
+  if (mode === 'simple') return n ? `📸 Nouvelle photo de ${n} !` : '📸 Nouvelle photo !';
+  if (mode === 'custom') return String(st.heroBadgeText || '').replace(/\{prenom\}/gi, n || 'un invité').trim();
+  return n
+    ? pick([`📸 Nouvelle photo de ${n} !`, `🤩 Regardez la photo de ${n} !`, `🔥 ${n} régale le mur !`, `📸 Clic clac, merci ${n} !`])
+    : pick(['📸 Nouvelle photo !', '🤩 Regardez ça !']);
 }
 
 function runHero() {
@@ -718,44 +752,68 @@ function runHero() {
   if (!p) { heroBusy = false; schedule(); return; }
   heroBusy = true; clearTimeout(timer);
   whenLoaded(p.url, () => {
-    const fun = settings.fun !== false, h = $('hero'), card = h.querySelector('.card'), n = p.name;
+    const st = settings, h = $('hero'), card = h.querySelector('.card'), n = p.name;
     card.querySelectorAll('.sticker').forEach((x) => x.remove());
     $('heroimg').src = p.url;
-    const msgs = n
-      ? [`📸 Nouvelle photo de ${n} !`, `🤩 Regardez la photo de ${n} !`, `🔥 ${n} régale le mur !`, `📸 Clic clac, merci ${n} !`]
-      : ['📸 Nouvelle photo !', '🤩 Regardez ça !'];
-    $('herobadge').textContent = fun ? msgs[(Math.random() * msgs.length) | 0] : (n ? `📸 Nouvelle photo de ${n} !` : '📸 Nouvelle photo !');
+    const bt = badgeText(st, n), badge = $('herobadge');
+    badge.textContent = bt; badge.style.display = bt ? '' : 'none';
     $('herowho').textContent = p.caption || '';
-    if (fun) addStickers(card);
-    const forced = new URLSearchParams(location.search).get('hero');
-    const v = forced !== null ? Number(forced) % HERO_N : (Math.random() * HERO_N) | 0;
-    h.className = 'v' + v; void h.offsetWidth; h.classList.add('on');
-    burst(fun);
-    setTimeout(() => h.classList.add('bye'), 5400);
-    setTimeout(() => { h.className = ''; if (cur) cur.show(p, true); setTimeout(runHero, 800); }, 6000);
+    if (st.fun !== false) addStickers(card);
+    const q = new URLSearchParams(location.search), fh = q.get('hero'), fx = q.get('exit');
+    const ents = (st.heroEntries && st.heroEntries.length ? st.heroEntries : ['pop']).map((x) => ENTRIES.indexOf(x)).filter((i) => i >= 0);
+    const v = fh !== null ? Number(fh) % ENTRIES.length : (ents.length ? pick(ents) : 0);
+    const xi = st.heroExit === 'random' ? (Math.random() * EXITS.length) | 0 : Math.max(0, EXITS.indexOf(st.heroExit || 'fly'));
+    const x = fx !== null ? Number(fx) % EXITS.length : xi;
+    h.className = `v${v} x${x}`; void h.offsetWidth; h.classList.add('on');
+    burst(q.get('fx') || st.heroEffect || 'mix');
+    const T = Math.max(3, Math.min(15, Number(st.heroSeconds) || 6)) * 1000;
+    setTimeout(() => h.classList.add('bye'), T - 600);
+    setTimeout(() => { h.className = ''; if (cur && !p.preview) cur.show(p, true); setTimeout(runHero, 800); }, T);
   });
 }
 
-function burst(fun) {
-  const c = $('confetti'), ctx = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
+let burstId = 0;
+function burst(effect) {
+  const id = ++burstId, c = $('confetti'), ctx = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight;
   const cols = ['#ff3d9a', '#ffd23d', '#3dffb0', '#3db7ff', '#b13dff', '#ff7a3d', '#ffffff'];
-  const emo = fun && Math.random() < .5;
-  const ps = Array.from({ length: emo ? 60 : 160 }, () => ({
-    x: W / 2, y: H * .62, vx: (Math.random() - .5) * 26, vy: -Math.random() * 24 - 6,
-    s: emo ? 18 + Math.random() * 14 : 7 + Math.random() * 9, r: Math.random() * 6, vr: (Math.random() - .5) * .45,
-    c: cols[(Math.random() * cols.length) | 0], e: EMO[(Math.random() * EMO.length) | 0],
-  }));
-  let t = 0;
+  const emojis = gl(settings.heroEmojis, EMO);
+  const ef = effect === 'mix' ? pick(['confetti', 'emoji', 'rain', 'hearts', 'snow', 'fireworks']) : effect;
+  ctx.clearRect(0, 0, W, H);
+  if (ef === 'none') return;
+  const ps = [];
+  const P = (o) => ps.push(Object.assign({ x: W / 2, y: H * .62, vx: 0, vy: 0, g: .55, s: 10, r: Math.random() * 6, vr: 0, life: 220, age: 0, delay: 0, kind: 'rect', c: pick(cols), e: '' }, o));
+  const explode = () => ({ vx: (Math.random() - .5) * 26, vy: -Math.random() * 24 - 6, vr: (Math.random() - .5) * .45 });
+  if (ef === 'confetti') for (let i = 0; i < 160; i++) P({ ...explode(), s: 7 + Math.random() * 9 });
+  else if (ef === 'emoji') for (let i = 0; i < 60; i++) P({ ...explode(), kind: 'emoji', e: pick(emojis), s: 18 + Math.random() * 14 });
+  else if (ef === 'rain') for (let i = 0; i < 70; i++) P({ kind: 'emoji', e: pick(emojis), x: rand(0, W), y: -rand(0, H * .8), vx: rand(-1, 1), vy: rand(3, 7), g: .02, s: 12 + Math.random() * 10, vr: rand(-.03, .03), life: 420 });
+  else if (ef === 'hearts') for (let i = 0; i < 45; i++) P({ kind: 'emoji', e: pick(['❤️', '💖', '💕', '💗', '💘']), x: rand(0, W), y: H + rand(0, H * .6), vy: -rand(3, 6.5), g: 0, s: 11 + Math.random() * 10, sway: rand(0, 6.28), vr: rand(-.02, .02), life: 460 });
+  else if (ef === 'snow') for (let i = 0; i < 90; i++) P({ kind: 'emoji', e: '❄️', x: rand(0, W), y: -rand(0, H), vx: rand(-.6, .6), vy: rand(1.5, 3.5), g: 0, s: 7 + Math.random() * 9, vr: rand(-.02, .02), sway: rand(0, 6.28), life: 520 });
+  else if (ef === 'fireworks') {
+    for (let b = 0; b < 6; b++) {
+      const bx = rand(W * .15, W * .85), by = rand(H * .12, H * .55), col = pick(cols.slice(0, 6));
+      for (let i = 0; i < 40; i++) { const a = (i / 40) * 6.283, sp = rand(3, 8); P({ kind: 'dot', x: bx, y: by, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: .09, s: 3 + Math.random() * 3, c: col, life: 85, delay: b * 26 }); }
+    }
+  }
+  let f = 0;
   (function frame() {
+    if (id !== burstId) return;
     ctx.clearRect(0, 0, W, H);
+    let alive = 0;
     for (const q of ps) {
-      q.vy += .55; q.x += q.vx; q.y += q.vy; q.vx *= .992; q.r += q.vr;
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r);
-      if (emo) { ctx.font = `${q.s * 2.2}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.e, 0, 0); }
+      q.age++;
+      if (q.age <= q.delay) { alive++; continue; }
+      const t = q.age - q.delay;
+      if (t > q.life) continue;
+      alive++;
+      q.vy += q.g; q.x += q.vx + (q.sway !== undefined ? Math.sin(t * .05 + q.sway) * 1.2 : 0); q.y += q.vy; q.vx *= .992; q.r += q.vr;
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (q.life - t) / 25));
+      ctx.translate(q.x, q.y); ctx.rotate(q.r);
+      if (q.kind === 'emoji') { ctx.font = `${q.s * 2.2}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(q.e, 0, 0); }
+      else if (q.kind === 'dot') { ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(0, 0, q.s, 0, 6.283); ctx.fill(); }
       else { ctx.fillStyle = q.c; ctx.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2); }
       ctx.restore();
     }
-    if (++t < 220) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+    if (alive && ++f < 700) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
   })();
 }
 
@@ -764,6 +822,7 @@ const es = new EventSource('/api/events');
 es.addEventListener('photos', load);
 es.addEventListener('settings', () => { load(); loadInfo(); });
 es.addEventListener('new', (e) => { try { enqueueHero(JSON.parse(e.data)); } catch (_) {} });
+es.addEventListener('preview', async () => { await load(); if (photos.length) enqueueHero({ ...photos[(Math.random() * photos.length) | 0], preview: true }); });
 setInterval(load, 30000); // filet de sécurité
 
 /* ---- Confort d'affichage ---- */

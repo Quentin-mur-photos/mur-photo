@@ -42,7 +42,7 @@ Double-clique sur **`mises-a-jour.bat`** pour : vérifier maintenant, **revenir 
 
 - **Validation** : avec la modération activée, chaque photo arrive dans « À valider ». Un clic pour l'afficher ou la refuser. « Tout valider » existe aussi.
 - **Thèmes** : Polaroïds, Diaporama, Mosaïque, Fête, 🍋 Dolce Vita (étendage italien et citrons), Rebond, Pluie de photos, Pellicule, Voyage spatial, BD pop-art. Changement en direct, sans recharger le mur.
-- **Animations rigolotes** : à chaque nouvelle photo, entrée au hasard parmi 7 animations, autocollants (couronne, lunettes, citron…) et pluie d'emojis. Désactivable dans les réglages.
+- **Animation d'arrivée personnalisable** (section « 🎬 Animation d'arrivée d'une photo » des réglages) : effet de fête (confettis, explosion ou pluie d'emojis, cœurs, neige, feux d'artifice, surprise ou aucun), tes propres emojis, 12 façons d'arriver à cocher, 6 façons de repartir, durée en grand, bandeau personnalisé (`{prenom}` = prénom de l'invité), autocollants et chapeaux au choix. Le bouton **▶ Tester sur le mur** rejoue l'animation avec une photo existante.
 - **Réglages** : titre, sous-titre, durée d'affichage, QR code, prénoms, PIN.
 - **Export** : bouton « Exporter les photos (ZIP) » pour tout récupérer en fin de soirée.
 

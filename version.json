@@ -1,14 +1,14 @@
 {
-  "build": 1,
-  "version": "1.1",
-  "notes": "Version initiale avec mises a jour automatiques",
+  "build": 2,
+  "version": "1.2",
+  "notes": "Animation d'arrivée personnalisable : effets, emojis, 12 entrées, 6 sorties, bandeau, bouton de test",
   "files": {
-    "LISEZ-MOI.md": "1e87cda0e82a91644d351dec8e891bcf16acaedacc599e50d6b2543c1401c021",
-    "public/admin.html": "04834196b8501fb8571ff365f9ba7df103d813c9b54f1c99eeff8c2529eed257",
+    "LISEZ-MOI.md": "de5bf8f26c3c69b5a59a053f007ecff649acb5c3dc6135db0a08a00f0efc53cc",
+    "public/admin.html": "77197cfc2c0cb0b822a2998d8cc1b8ea23dbd8958f78ea502ae806aafb0a0ea4",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "898d65ffa8720d21588ed5115f66a92a5a0d18f35b062e5377e533380192c1e2",
-    "public/wall.html": "94976427f5db5bd3947f39b5d3dbd378158cda35eb8adbc00ed4a92be04a8468",
-    "server.js": "a01c8347c72f3dac9acd7f58156b93c17fda631761b73eeaebe41b2af8bcf9ae",
+    "public/wall.html": "7a4c5d32696f0c271483958a4fb6afcf6aba64524603be1973254eab77f2e252",
+    "server.js": "ccd50cfb17ffc6ccaa8518077301b508d10d4a4c670efadd99b6773986219c13",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }
