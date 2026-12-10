@@ -66,7 +66,7 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 ## Fiabilité le jour J
 - **Redémarrage automatique** : si le serveur plante, `start.bat` le relance au bout de 3 secondes (le mode Internet surveille aussi le tunnel et le relance).
 - **Pas de mise en veille** : tant que le logiciel tourne, Windows ne met plus l'écran ni le PC en veille (option désactivable dans l'administration).
-- **Sauvegarde** : dans l'administration, indique un dossier (clé USB, autre disque) : chaque photo, vidéo et l'état du mur y sont copiés au fur et à mesure.
+- **Sauvegarde** : dans l'administration, indique un dossier (clé USB, autre disque) : chaque photo ou vidéo (en qualité d'origine, sans les miniatures) y est copiée au fur et à mesure et numérotée dans l'ordre d'envoi : `1.jpg`, `2.jpg`, `3.jpg`… Le fichier `state.json` garde le prénom et le commentaire de chaque numéro. Les anciens fichiers à nom aléatoire déjà présents dans le dossier ne sont pas supprimés : tu peux les effacer. L'export ZIP et l'album utilisent aussi ce numéro (`12_Léa.jpg`).
 - **Code PIN** : tant qu'il vaut `1234`, l'administration est refusée depuis un téléphone ou en mode Internet. Après 6 erreurs de PIN, l'accès est bloqué 10 minutes.
 - **Raccourcis** : `creer-raccourcis.bat` ajoute « Mur photo » et « Mur photo (Internet) » sur le Bureau.
 

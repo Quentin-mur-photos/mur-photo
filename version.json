@@ -1,17 +1,17 @@
 {
-  "build": 10,
-  "version": "2.1",
-  "notes": "Vidéo : choix de l'extrait (début/fin), arrêt anticipé, caméra avant/arrière",
+  "build": 11,
+  "version": "2.2",
+  "notes": "Prénom + commentaire sur la photo dans tous les thèmes ; sauvegarde en qualité d'origine, numérotée dans l'ordre d'envoi",
   "files": {
-    "LISEZ-MOI.md": "929148d4f15ef4098d4437e69edfcdbca0a0a9806ba659749a60547523112173",
+    "LISEZ-MOI.md": "6fefd3b51c27558dbc2a20d802dcd4a893bdeefb8f1ba7c1f9dba8dec47a1c4c",
     "public/admin.html": "4deacd930b0e9a53fabce2a42793ffd84712076ed97e175687bc71920af61e53",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "ef538ab83e99104167b18bb69c58fd73cecef3587a3cd73ce0bce64c88c2f580",
-    "public/wall.html": "339fd86d26fca1b7909f9135fd16094602a004adb69e9a5ebf932f57ce874b04",
-    "server.js": "b3b427efc03f8faec0f001902107a3eabe3766df2eef9d25d061895cc58d3037",
-    "tests/smoke.js": "ac79fcc80bce148108afcb0ebb3eee31791978364a5d4e4f76c20cfc5bf623ad",
+    "public/wall.html": "4a581f0be13c4ae881eb22cff912c7e6f959327b13ab185a91077848a4b1938d",
+    "server.js": "64422c3c99fe8f027abb3333825f3a65eab77ada92eefd541532261e53eebf05",
+    "tests/smoke.js": "d392e808f4120733c24a42811a00b8d483f7180f0c31a62c4394981a2f40426c",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }

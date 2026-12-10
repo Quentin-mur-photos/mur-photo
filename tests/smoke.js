@@ -102,6 +102,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(500);
     const bf = fs.existsSync(BACKUP) ? fs.readdirSync(BACKUP, { recursive: true }).map(String) : [];
     check('photos copiees dans le dossier de sauvegarde', bf.some((f) => /\.(png|jpg)$/.test(f)), bf);
+    const bp = bf.filter((f) => /photos[\\/]/.test(f)).map((f) => path.basename(f)).sort();
+    check('sauvegarde : numerotee dans l\'ordre d\'envoi, sans miniatures', bp.length > 0 && bp.every((f) => /^\d+\.(png|jpg|webp)$/.test(f)) && bp.includes('1.png') && bp.includes('2.png'), bp);
     check('etat sauvegarde', bf.some((f) => /state\.json$/.test(f)), bf);
 
     console.log('Securite administration');

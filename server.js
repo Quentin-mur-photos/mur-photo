@@ -61,31 +61,44 @@ const DEFAULTS = {
   keepAwake: true,
 };
 
-let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [] };
+let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [], nextSeq: 1 };
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   state.settings = { ...DEFAULTS, ...(saved.settings || {}) };
   state.photos = Array.isArray(saved.photos) ? saved.photos : [];
   state.templates = Array.isArray(saved.templates) ? saved.templates : [];
   state.messages = Array.isArray(saved.messages) ? saved.messages : [];
+  state.nextSeq = Number(saved.nextSeq) || 1;
 } catch (_) { /* premier lancement */ }
+// Numéro d'envoi de chaque photo (1, 2, 3…) : jamais réutilisé, même si une photo est supprimée
+{
+  let mx = Math.max(0, state.nextSeq - 1, ...state.photos.map((x) => x.seq || 0));
+  state.photos.filter((x) => !x.seq).sort((a, b) => a.ts - b.ts).forEach((x) => { x.seq = ++mx; });
+  state.nextSeq = mx + 1;
+}
 
 // Une adresse de tunnel d'une session précédente n'est plus valable
 if (/trycloudflare\.com/.test(state.settings.publicUrl || '')) state.settings.publicUrl = '';
 
 // Copie de secours (clé USB, autre disque…) : chaque photo et l'état sont recopiés au fil de l'eau
 let backupStatus = { ok: null, last: 0, err: '' };
-function backupCopy(file, sub) {
+function backupCopy(file, sub, asName) {
   const dir = String(state.settings.backupDir || '').trim();
   if (!dir) return;
   try {
     const d = path.join(dir, sub);
     fs.mkdirSync(d, { recursive: true });
-    fs.copyFile(file, path.join(d, path.basename(file)), (e) => { backupStatus = { ok: !e, last: Date.now(), err: e ? e.message : '' }; });
+    fs.copyFile(file, path.join(d, asName || path.basename(file)), (e) => { backupStatus = { ok: !e, last: Date.now(), err: e ? e.message : '' }; });
   } catch (e) { backupStatus = { ok: false, last: Date.now(), err: e.message }; }
 }
+// Sauvegarde : seulement l'original de bonne qualité (pas les miniatures), nommé par son numéro d'envoi : 1.jpg, 2.jpg…
+function backupPhoto(photo) {
+  const f = photo.video || photo.file; if (!f || !photo.seq) return;
+  backupCopy(path.join(PHOTOS, f), 'photos', photo.seq + path.extname(f).toLowerCase());
+}
 function backupAll() {
-  for (const [dir, sub] of [[PHOTOS, 'photos'], [TPL, 'templates'], [MUSIC, 'music']]) {
+  state.photos.forEach(backupPhoto);
+  for (const [dir, sub] of [[TPL, 'templates'], [MUSIC, 'music']]) {
     try { for (const f of fs.readdirSync(dir)) backupCopy(path.join(dir, f), sub); } catch (_) {}
   }
   backupCopy(STATE_FILE, '');
@@ -437,8 +450,8 @@ const server = http.createServer(async (req, res) => {
         if (!guestOk(req, url)) return badCode(res);
         const list = state.photos.filter((x) => x.status === 'approved').sort((a, b) => a.ts - b.ts);
         if (p === '/api/album') return json(res, { title: state.settings.title, photos: list.map(publicPhoto) });
-        const files = list.flatMap((x, i) => {
-          try { const f = x.video || x.file; return [{ name: `${String(i + 1).padStart(3, '0')}_${(x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite'}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }]; } catch (_) { return []; }
+        const files = list.flatMap((x) => {
+          try { const f = x.video || x.file; return [{ name: `${x.seq}_${(x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite'}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }]; } catch (_) { return []; }
         });
         const zip = makeZip(files);
         res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="album.zip"', 'Content-Length': zip.length });
@@ -483,11 +496,11 @@ const server = http.createServer(async (req, res) => {
 
       if (p === '/api/admin/export') {
         if (!isAdmin(req, url)) return deny(req, res);
-        const files = state.photos.slice().sort((a, b) => a.ts - b.ts).flatMap((x, i) => {
+        const files = state.photos.slice().sort((a, b) => a.ts - b.ts).flatMap((x) => {
           try {
             const safe = (x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite';
             const f = x.video || x.file;
-            return [{ name: `${String(i + 1).padStart(3, '0')}_${safe}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }];
+            return [{ name: `${x.seq}_${safe}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }];
           } catch (_) { return []; }
         });
         const zip = makeZip(files);
@@ -517,12 +530,12 @@ const server = http.createServer(async (req, res) => {
       };
       const addPhoto = (extra) => {
         const photo = Object.assign({
-          ts: Date.now(), name: cleanText(req.headers['x-name'], 30), caption: cleanText(req.headers['x-caption'], 100),
+          ts: Date.now(), seq: state.nextSeq++, name: cleanText(req.headers['x-name'], 30), caption: cleanText(req.headers['x-caption'], 100),
           guest: guestId(req), status: state.settings.moderation ? 'pending' : 'approved',
         }, extra);
         state.photos.push(photo); save(); broadcast('photos');
         if (photo.status === 'approved') broadcast('new', publicPhoto(photo));
-        for (const f of [photo.file, photo.thumb, photo.video]) if (f) backupCopy(path.join(PHOTOS, f), 'photos');
+        backupPhoto(photo);
         return photo;
       };
 

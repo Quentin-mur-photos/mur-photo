@@ -63,6 +63,12 @@
   .pol .n { position: absolute; left: 0; right: 0; bottom: 1.4vh; text-align: center; color: #3a3350; font-size: 2.6vh;
     font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1.2vh; }
 
+  /* Prénom + commentaire sur la même photo, dans tous les thèmes */
+  .cm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .74em; font-weight: 600; line-height: 1.15; margin-top: .25vh; white-space: normal; }
+  .hc.pol { padding-bottom: 11.2vh; } .hc.pol .n, .hc.dv .n, .hc.bn .n, .hc.sp .n { white-space: normal; line-height: 1.12; }
+  .hc.dv { padding-bottom: 8.8vh; } .hc.bn { padding-bottom: 7.8vh; } .hc.sp { padding-bottom: 6.8vh; }
+  .tile .tl { position: absolute; left: 0; right: 0; bottom: 0; padding: 3vh 1vh .8vh; text-align: center; color: #fff; font-size: 2vh; font-weight: 800; background: linear-gradient(transparent, rgba(0,0,0,.72)); text-shadow: 0 .2vh .6vh rgba(0,0,0,.6); }
+  #hero.hc .card { padding-bottom: 12.4vh; } #hero.hc img, #hero.hc video { max-height: 52vh; }
   /* ---------- Thème : mosaïque ---------- */
   .t-mosaic { background: #120a24; }
   .grid { position: absolute; inset: 0; display: grid; gap: .7vh; padding: .7vh; }
@@ -227,7 +233,7 @@
   #hero.vid video { display: block; } #hero.vid img { display: none; }
   #hero img { display: block; max-width: 74vw; max-height: 58vh; }
   #hero .who { position: absolute; left: 0; right: 0; bottom: 1.4vh; text-align: center; color: #3a3350; font-size: 3.2vh; font-weight: 700;
-    font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; padding: 0 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; padding: 0 2vh; white-space: normal; line-height: 1.15; }
   #hero .badge { position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); padding: 1.2vh 3vw; border-radius: 5vh;
     font-size: 3.6vh; font-weight: 800; background: linear-gradient(90deg, #ff3d9a, #7b4bff); box-shadow: 0 .8vh 3vh rgba(0,0,0,.5); white-space: nowrap; }
   #hero .sticker { position: absolute; z-index: 3; font-size: 11vh; line-height: 1; filter: drop-shadow(0 .6vh .8vh rgba(0,0,0,.4));
@@ -262,6 +268,18 @@
 const $ = (id) => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Étiquette « prénom + commentaire » (null s'il n'y a ni l'un ni l'autre)
+function tag(p, cls) {
+  if (!p || (!p.name && !p.caption)) return null;
+  const d = div(cls);
+  if (p.name) { const b = document.createElement('b'); b.textContent = p.name; d.append(b); }
+  if (p.caption) { const c = document.createElement('span'); c.className = 'cm'; c.textContent = p.caption; d.append(c); }
+  return d;
+}
+function setLabel(el, labEl, p) { // met à jour une étiquette existante
+  labEl.textContent = ''; const t = tag(p, 'x'); if (t) while (t.firstChild) labEl.append(t.firstChild);
+  el.classList.toggle('hc', !!(p.name && p.caption) || !!p.caption);
+}
 const div = (cls, text) => { const d = document.createElement('div'); if (cls) d.className = cls; if (text) d.textContent = text; return d; };
 const whenLoaded = (url, cb) => { const im = new Image(); im.onload = im.onerror = () => cb(im); im.src = url; };
 
@@ -303,12 +321,12 @@ const themes = {
     const MAX = 16; let pols = [], z = 10, alive = true;
     function add(p) {
       pols = pols.filter((o) => { if (o.dataset.id !== p.id) return true; o.style.opacity = 0; setTimeout(() => o.remove(), 700); return false; });
-      const W = innerWidth, H = innerHeight, w = Math.min(W * .23, H * .36), h = w * 1.05 + H * .09;
+      const W = innerWidth, H = innerHeight, w = Math.min(W * .23, H * .36), h = w * 1.05 + H * (p.caption ? .135 : .09);
       const el = div('pol'); el.dataset.id = p.id; el.style.width = w + 'px';
       const im = new Image();
       im.onload = im.onerror = () => requestAnimationFrame(() => { el.style.opacity = 1; el.style.transform = `rotate(${r}deg)`; });
       im.src = p.url; el.append(im);
-      if (p.name) el.append(div('n', p.name));
+      { const t = tag(p, 'n'); if (t) el.append(t); if (p.caption) el.classList.add('hc'); }
       const r = rand(-12, 12);
       // on teste plusieurs emplacements et on garde celui le plus éloigné des autres polaroïds
       let bx = 0, by = 0, bd = -1;
@@ -359,9 +377,11 @@ const themes = {
     const sameGrid = (n) => { const g = gridFor(n); return g[0] === rows && g[1] === cols; };
     function setTile(t, p) {
       whenLoaded(p.thumb || p.url, (im) => {
-        const old = t.querySelector('img');
+        const old = t.querySelector('img'), oldL = t.querySelector('.tl');
         t.append(im); t.dataset.id = p.id;
         if (old) setTimeout(() => old.remove(), 950);
+        if (oldL) oldL.remove();
+        const l = tag(p, 'tl'); if (l) t.append(l);
       });
       t.dataset.id = p.id;
     }
@@ -448,7 +468,7 @@ const themes = {
       el.style.cssText = `left:${(g.x - g.w / 2).toFixed(1)}px;top:${(g.y - 8).toFixed(1)}px;width:${g.w.toFixed(1)}px;animation-delay:${delay || 0}s`;
       card.style.animationDelay = (-rand(0, 4)).toFixed(2) + 's';
       im.src = p.url; im.style.height = g.w.toFixed(1) + 'px'; card.append(im);
-      if (p.name) card.append(div('n', p.name));
+      { const t = tag(p, 'n'); if (t) card.append(t); if (p.caption) card.classList.add('hc'); }
       card.append(div('lm', '🍋'));
       el.append(div('peg'), card); stage.append(el);
       slot.el = el; slot.p = p;
@@ -503,7 +523,7 @@ const themes = {
       const W = innerWidth, H = innerHeight, S = Math.min(W, H) * rand(.30, .38);
       const el = div('bn'); el.dataset.id = p.id; el.style.width = S + 'px';
       const im = new Image(); im.src = p.url; im.style.height = (S * .9) + 'px'; el.append(im);
-      if (p.name) el.append(div('n', p.name));
+      { const t = tag(p, 'n'); if (t) el.append(t); if (p.caption) el.classList.add('hc'); }
       stage.append(el);
       const h = el.offsetHeight, a = rand(.45, 1.1) + ((Math.random() * 4) | 0) * Math.PI / 2, sp = rand(190, 330) * H / 1080;
       items.push({ el, p, x: rand(0, Math.max(1, W - S)), y: rand(0, Math.max(1, H - h)), w: S, h, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rand(-7, 7), f: rand(.8, 1.6), sq: 0 });
@@ -662,7 +682,7 @@ const themes = {
     };
     function place(it, first) {
       const W = innerWidth, H = innerHeight, p = freePhoto(it); if (!p) { it.p = null; return false; }
-      it.p = p; it.img.src = p.url; it.lab.textContent = p.name || '';
+      it.p = p; it.img.src = p.url; setLabel(it.el, it.lab, p); it.h = it.el.offsetHeight;
       it.x0 = rand(it.w * .1, Math.max(it.w * .1 + 1, W - it.w * 1.1));
       it.y = first ? rand(-H * .2, H * .8) : -it.h - rand(0, H * .3);
       it.vy = rand(90, 190) * H / 1080; it.amp = rand(10, 50); it.fr = rand(.6, 1.4); it.ph = rand(0, 6.28); it.r = rand(-10, 10);
@@ -718,7 +738,7 @@ const themes = {
         const strip = div('fstrip' + (r % 2 ? ' rev' : '')), track = div('ftrack');
         list.forEach((q) => {
           const f = div('ff'), im = new Image(); im.src = q.url; f.append(im); f.style.width = fw + 'px';
-          if (q.name) f.append(div('fn', q.name));
+          { const t = tag(q, 'fn'); if (t) f.append(t); }
           track.append(f);
         });
         if (still) { track.style.animation = 'none'; track.style.margin = '0 auto'; }
@@ -745,7 +765,7 @@ const themes = {
     };
     function place(it, fresh) {
       const W = innerWidth, H = innerHeight, p = freePhoto(it); if (!p) { it.p = null; return false; }
-      it.p = p; it.img.src = p.url; it.lab.textContent = p.name || '';
+      it.p = p; it.img.src = p.url; setLabel(it.el, it.lab, p); if (it.el.isConnected) it.h = it.el.offsetHeight;
       let x = rand(-1, 1) * W * .46, y = rand(-1, 1) * H * .40;
       if (Math.abs(x) < W * .1 && Math.abs(y) < H * .12) x += (x < 0 ? -1 : 1) * W * .22;
       it.x = x; it.y = y; it.z = fresh ? rand(FAR, NEAR - 600) : FAR - rand(0, 250); it.r = rand(-14, 14); it.vr = rand(-4, 4);
@@ -803,7 +823,7 @@ const themes = {
           const w = div('cwrap'), b1 = div('cburst'), b2 = div('cburst b2'), fr = div('cframe'), word = div('cword', WORDS[(Math.random() * WORDS.length) | 0]);
           b1.style.clipPath = star(50, 38, 14); b2.style.clipPath = star(50, 40, 12);
           fr.append(im); w.append(b1, b2, fr, word);
-          const txt = p.caption || (p.name ? 'Photo de ' + p.name + ' !' : '');
+          const txt = p.caption ? (p.name ? p.name + ' : ' + p.caption : p.caption) : (p.name ? 'Photo de ' + p.name + ' !' : '');
           if (txt) w.append(div('cbub', txt));
           stage.append(w);
           if (lastW) { const o = lastW; o.classList.add('out'); setTimeout(() => o.remove(), 700); }
@@ -931,14 +951,14 @@ function runHero() {
     $('heroimg').src = p.url;
     const bt = p.replay ? (n ? `▶ Vidéo de ${n}` : '▶ Vidéo') : badgeText(st, n), badge = $('herobadge');
     badge.textContent = bt; badge.style.display = bt ? '' : 'none';
-    $('herowho').textContent = p.caption || '';
+    { const w = $('herowho'); w.textContent = ''; const t = tag(p, 'x'); if (t) while (t.firstChild) w.append(t.firstChild); }
     if (st.fun !== false && !p.replay) addStickers(card);
     const q = new URLSearchParams(location.search), fh = q.get('hero'), fx = q.get('exit');
     const ents = (st.heroEntries && st.heroEntries.length ? st.heroEntries : ['pop']).map((x) => ENTRIES.indexOf(x)).filter((i) => i >= 0);
     const v = fh !== null ? Number(fh) % ENTRIES.length : (ents.length ? pick(ents) : 0);
     const xi = st.heroExit === 'random' ? (Math.random() * EXITS.length) | 0 : Math.max(0, EXITS.indexOf(st.heroExit || 'fly'));
     const x = fx !== null ? Number(fx) % EXITS.length : xi;
-    h.className = `v${v} x${x}${isVid ? ' vid' : ''}`; void h.offsetWidth; h.classList.add('on');
+    h.className = `v${v} x${x}${isVid ? ' vid' : ''}${p.caption ? ' hc' : ''}`; void h.offsetWidth; h.classList.add('on');
     if (!p.replay) burst(q.get('fx') || st.heroEffect || 'mix');
     let T = Math.max(3, Math.min(15, Number(st.heroSeconds) || 6)) * 1000;
     if (isVid) {
