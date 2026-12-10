@@ -197,6 +197,7 @@
     <div class="mini"><a href="#" id="clearStick">Effacer</a></div>
     <label>Chapeaux <small class="hint">(posés au-dessus de la photo)</small></label>
     <input type="text" id="hats" maxlength="100">
+    <div class="catbar" id="hatCats"></div>
     <div class="chips" id="hatChips"></div>
     <div class="mini"><a href="#" id="clearHats">Effacer</a></div>
 
@@ -412,19 +413,29 @@ $('qrSize').oninput = () => { $('qrsz').textContent = $('qrSize').value; };
 // ----- animation d'arrivée -----
 const ENT = [['pop', 'Apparition'], ['spin', 'Vrille'], ['drop', 'Chute avec rebonds'], ['flip', 'Retournement'], ['zoom', 'Zoom choc'], ['slide', 'Glissade'],
   ['rise', 'Montée du bas'], ['swing', 'Balancier'], ['blur', 'Flou puis net'], ['roll', 'Roulade'], ['jelly', 'Gélatine'], ['tv', 'Vieille télé']];
-const EMO_SETS = {
+const BASE_SETS = {
   '🎉 Fête': ['🎈', '🎉', '⭐', '💖', '🍰', '🥳', '🎁', '🍋', '🦄', '🔥', '🌸', '🎂', '🥂', '🍕', '🐣', '🎸', '🌈', '😎', '🍾', '🎊', '🐶', '🚀', '🍓', '🏆'],
-  '🎄 Noël': ['🎅🏻', '🤶🏻', '🎄', '❄️', '⛄', '☃️', '🦌', '🎁', '🔔', '⭐', '🌟', '🍬', '🎀', '🛷', '🧦', '🕯️', '🍪', '🥛', '🎶', '🤍', '❤️', '🌲', '✨', '🍷', '👼🏻', '🧣', '🧤'],
+  '🎂 Anniversaire': ['🎂', '🎈', '🎉', '🎊', '🥳', '🎁', '🕯️', '🍰', '🧁', '🥂', '🍾', '🎇', '🎆', '✨', '🎀', '🎶', '3️⃣', '0️⃣', '🍬', '🍭', '🎤', '💃', '🕺', '🏆'],
+  '🎄 Noël': ['🎅🏻', '🤶🏻', '🎄', '❄️', '⛄', '☃️', '🦌', '🎁', '🔔', '⭐', '🌟', '🍬', '🎀', '🛷', '🧦', '🕯️', '🍪', '🥛', '🎶', '🤍', '❤️', '🌲', '✨', '🍷', '👼🏻', '🧣', '🧤', '🏔️'],
+  '🍋 Dolce Vita': ['🛵', '🍋', '🍝', '🍕', '🍷', '🥂', '☀️', '⛵', '🌊', '🌴', '🌺', '🌸', '🕶️', '🍦', '🍅', '🍇', '🏖️', '🌅', '🎶', '🍾', '🍒', '🌻', '🚲', '🏛️'],
   '🌸 Nature': ['🌸', '🌺', '🌻', '🌷', '🌹', '🌼', '🍀', '🌈', '☀️', '🌙', '⭐', '🦋', '🐝', '🍋', '🍓', '🍒', '🍉', '🍍', '🌴', '🌊'],
   '😀 Visages': ['😀', '😂', '🥳', '😍', '🤩', '😎', '🥰', '😜', '🤪', '😇', '🤗', '🥹', '😅', '🙌', '👏', '💃', '🕺', '🤳', '🫶', '❤️'],
+  '❤️ Amour': ['❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💖', '💗', '💘', '💝', '💕', '😍', '🥰', '😘', '💋', '🌹', '💐', '💍', '💞', '💓'],
+  '🐶 Animaux': ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🦄', '🐝', '🦋', '🐢', '🐙', '🐬', '🦒'],
+  '🍕 Gourmand': ['🍕', '🍔', '🍟', '🌭', '🍿', '🍩', '🍪', '🍰', '🧁', '🍫', '🍬', '🍭', '🍦', '🍓', '🍒', '🍉', '🍌', '🍍', '🥑', '🍷', '🍺', '🥂', '☕', '🍹'],
+  '🎸 Musique & sport': ['🎸', '🎤', '🎧', '🎹', '🥁', '🎺', '🎷', '🎶', '🎵', '⚽', '🏀', '🏈', '🎾', '🏐', '🏆', '🥇', '🏅', '🎯', '🎳', '🎮', '🕺', '💃'],
+  '☀️ Été & voyage': ['☀️', '🏖️', '🌴', '🍹', '🕶️', '🌊', '⛱️', '🚗', '✈️', '🚀', '🗺️', '🧳', '🌍', '🏝️', '⛵', '🚲', '🛵', '🚤', '🎡', '🎢'],
   '🦄 Rigolo': ['🦄', '🐶', '🐱', '🐣', '🐼', '🦖', '🐙', '🦩', '🚀', '👽', '👻', '🤡', '🍕', '🍔', '🍟', '🍩', '🧁', '🏆', '🎸', '🪩'],
 };
-const STICK_SETS = {
-  '🎉 Fête': ['🕶️', '🥳', '😎', '🎈', '🌟', '🦄', '🤡', '🎉', '🍕', '🐣', '💖', '🔥', '🎸', '🍋', '🍾'],
-  '🎄 Noël': ['🎅🏻', '🤶🏻', '🎄', '❄️', '⛄', '🦌', '🎁', '🔔', '⭐', '🍬', '🎀', '🛷', '🧦', '🕯️', '🍪', '🧣', '👼🏻'],
-  '🌸 Nature': ['🌸', '🌺', '🌻', '🌈', '☀️', '🦋', '🍀', '🍋', '🍓', '🌴'],
+const EMO_SETS = BASE_SETS, STICK_SETS = BASE_SETS;
+const HAT_SETS = {
+  '🎩 Chapeaux': ['👑', '🎩', '🎓', '🧢', '🤠', '👒', '⛑️', '🎀', '🪩', '🎪', '🎭', '🌸'],
+  '🎄 Noël': ['🎅🏻', '🤶🏻', '🦌', '⛄', '🎄', '⭐', '🔔', '🎁', '🍬', '❄️', '🧣', '🧤'],
+  '🎉 Fête': ['🎈', '🎉', '🥳', '🎊', '🎂', '🍰', '🥂', '🍾', '🎇', '🎆', '✨', '🏆'],
+  '🍋 Dolce Vita': ['🍋', '🛵', '🌺', '🌻', '🕶️', '👒', '⛵', '🍷', '🍅', '🍇', '🌴', '☀️'],
+  '🦄 Rigolo': ['🦄', '🐣', '🐼', '🦖', '🤡', '👻', '👽', '🐙', '🦩', '🍕', '🍩', '🚀'],
+  '🐶 Animaux': ['🐶', '🐱', '🐰', '🦊', '🐻', '🐸', '🐵', '🐧', '🦁', '🐯', '🐮', '🐷'],
 };
-const HAT_LIST = ['👑', '🎩', '🎓', '🪩', '🎀', '🎅🏻', '🤶🏻', '🦌', '⛄', '🎄', '🧢', '🤠', '👒', '⭐', '🔔'];
 const XMAS = { heroEmojis: '🎅🏻🤶🏻🎄❄️⛄🦌🎁🔔⭐🍬', stickers: '🎅🏻🤶🏻🎄❄️⛄🦌🎁🔔⭐🍬🎀🧦', hats: '🎅🏻🤶🏻🦌⛄🎄' };
 function chipSet(catBar, chipBox, input, sets) {
   const names = Object.keys(sets);
@@ -442,7 +453,7 @@ ENT.forEach(([v, name]) => {
 });
 chipSet($('emojiCats'), $('emojiChips'), $('heroEmojis'), EMO_SETS);
 chipSet($('stickCats'), $('stickChips'), $('stickers'), STICK_SETS);
-{ const hc = $('hatChips'); HAT_LIST.forEach((e) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.onclick = () => { $('hats').value += e; }; hc.append(b); }); }
+chipSet($('hatCats'), $('hatChips'), $('hats'), HAT_SETS);
 $('clearEmojis').onclick = (e) => { e.preventDefault(); $('heroEmojis').value = ''; };
 $('clearStick').onclick = (e) => { e.preventDefault(); $('stickers').value = ''; };
 $('clearHats').onclick = (e) => { e.preventDefault(); $('hats').value = ''; };
