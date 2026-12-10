@@ -1,16 +1,16 @@
 {
-  "build": 15,
-  "version": "2.4",
-  "notes": "Thème Noël ; accessoires (chapeaux, lunettes…) à ajouter aux photos depuis le téléphone",
+  "build": 16,
+  "version": "2.4.1",
+  "notes": "Guirlande de Noël : vrais clignotements (scintillement, chenillard, respiration)",
   "files": {
-    "LISEZ-MOI.md": "36ac48a467e8264e53ca2496d62dc25c441957d9fed79518e419fbfa6d2b7aff",
-    "public/admin.html": "311e8844fc08009e5a48c890bd5d536aae6e65462d6ca47cfc3b90be536b1b3a",
+    "LISEZ-MOI.md": "461be53ed86fd6abd75fa2224d78088e3d5fd19dbf3cf390d864b3db09cf3f19",
+    "public/admin.html": "dfcfc40be7ae5b891eb16a38b8f035d281717e3c134b7d9003d69307590a1565",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "50b4754ccf631eedcd57cd8d89eb7ea68583c8ad4d0721d0f765233265bcebb1",
-    "public/wall.html": "4fe80fdcf517316663baa7bd4091ed6029bf4c0215208d2b08818bad341a3ea0",
-    "server.js": "5b0852fc20c6bb0e028c7616d78740368ff40d00c9e9b930a136a0b081a23315",
+    "public/wall.html": "c865ca844a354b7fe582b2853ec3ccbf749c6f436892260846d70e5f3e1b0204",
+    "server.js": "2f6095c16bc46324e732a5e06cdb39a65ca70fc10ab0a8c946f95b89031f47c1",
     "tests/smoke.js": "b802706198f553ff7789ebe55ae4c2010f02324815c83ccc1476f3d14110f099",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }

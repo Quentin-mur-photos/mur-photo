@@ -38,6 +38,7 @@ const DEFAULTS = {
   videoSound: true,
   videoReplay: false,
   allowDecor: true,
+  garland: 'mix',
   heroEffect: 'mix',
   heroEmojis: '🎈🎉⭐💖🍰🥳🎁🍋',
   heroEntries: ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise'],
@@ -525,6 +526,7 @@ function applySettings(input) {
   const ENTRIES = ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise', 'swing', 'blur', 'roll', 'jelly', 'tv'];
   const oneOf = (k, list) => { if (list.includes(input[k])) s[k] = input[k]; };
   const emo = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].replace(/[\u0000-\u001f<>"'&\\]/g, '').trim().slice(0, max); };
+  oneOf('garland', ['mix', 'twinkle', 'chase', 'fade', 'steady']);
   oneOf('heroEffect', ['mix', 'confetti', 'emoji', 'rain', 'hearts', 'snow', 'fireworks', 'none']);
   oneOf('heroExit', ['fly', 'fade', 'shrink', 'spin', 'drop', 'up', 'random']);
   oneOf('heroBadge', ['funny', 'simple', 'custom', 'none']);

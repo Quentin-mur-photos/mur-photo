@@ -104,6 +104,7 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 
 ## Thème Noël et accessoires sur les photos
 - **🎄 Noël** : thème à choisir dans l'administration (guirlandes lumineuses clignotantes, neige qui tombe, cadeaux, sapins, petits ornements sur chaque photo). Chaque photo n'y apparaît qu'une fois.
+- **Guirlande** : le réglage « 🎄 Guirlande du thème Noël » (administration) choisit le clignotement : *variée* (change toute seule toutes les 9 secondes entre chenillard, scintillement et respiration douce), *scintillement* (chaque ampoule vacille à son rythme), *chenillard* (les couleurs s'allument à tour de rôle), *respiration douce* ou *fixe*.
 - **✨ Accessoires** : sur le téléphone, une fois les photos choisies, un bouton « ✨ Décorer » apparaît sur chaque vignette. L'invité ajoute des accessoires (chapeaux, lunettes, nez et moustaches, fête, Noël, cœurs, rigolo), les **déplace avec le doigt**, les **agrandit et les fait pivoter à deux doigts** (ou avec les boutons ➖ ➕ ↺ ↻ ↔ 🗑), puis valide. Les accessoires sont incrustés dans la photo envoyée. Un interrupteur « ✨ Accessoires sur les photos » dans l'administration permet de les couper.
 
 ## Quand une photo est validée

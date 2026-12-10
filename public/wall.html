@@ -144,8 +144,13 @@
   body[data-theme="noel"] .dv { background: #fffdf8; border-top: .7vh solid #c4232d; }
   body[data-theme="noel"] .dv .n { color: #1b5e3a; }
   body[data-theme="noel"] .peg { background: linear-gradient(90deg, #d93a3a, #a31f27 60%, #d93a3a); }
-  .nlb { animation: nltw 1.5s ease-in-out infinite alternate; }
-  @keyframes nltw { from { opacity: .35; } to { opacity: 1; } }
+  .nlg { opacity: 1; }
+  #stage[data-g="twinkle"] .nlg { animation: nltwk var(--td) ease-in-out infinite; animation-delay: var(--dl); }
+  #stage[data-g="chase"] .nlg { animation: nlchase 1.8s linear infinite; animation-delay: var(--cd); }
+  #stage[data-g="fade"] .nlg { animation: nlfade 2.4s ease-in-out infinite; animation-delay: var(--fd); }
+  @keyframes nltwk { 0%, 38%, 62%, 100% { opacity: 1; } 46% { opacity: .08; } 52% { opacity: .85; } 56% { opacity: .2; } }
+  @keyframes nlchase { 0%, 33.3% { opacity: 1; } 33.4%, 100% { opacity: .1; } }
+  @keyframes nlfade { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
 
   /* ---------- Cartes mobiles (Rebond + Pluie) ---------- */
   .bn { position: absolute; left: 0; top: 0; background: #fff; padding: .9vh .9vh 3.4vh; border-radius: 1.2vh; box-shadow: 0 1vh 3vh rgba(0,0,0,.45); will-change: transform; }
@@ -534,6 +539,7 @@ const themes = {
     };
   },
   noel() {
+    let garTimer = 0;
     const LINES = [{ y: .15, ts: [.22, .52, .82] }, { y: .52, ts: [.12, .40, .68] }];
     const ORDER = [[0, 1], [1, 1], [0, 0], [1, 2], [0, 2], [1, 0]];
     let slots = [], lastSlot = -1;
@@ -595,8 +601,11 @@ const themes = {
             const t = k / N, x = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * (W / 2) + t * t * W;
             const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * ctlY + t * t * y0 + H * .012;
             const c = LC[(k + li) % LC.length];
-            bulbs += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(H * .021).toFixed(1)}" fill="${c}" opacity=".22"/>` +
-                     `<circle class="nlb" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(H * .0085).toFixed(1)}" fill="${c}" style="animation-delay:${(-((k * 37) % 17) / 10).toFixed(1)}s"/>`;
+            const td = (1.3 + ((k * 7 + li * 3) % 11) / 11 * 2).toFixed(2), tdl = (-((k * 37 + li * 11) % 29) / 10).toFixed(2);
+            bulbs += `<g class="nlg" style="--td:${td}s;--dl:${tdl}s;--cd:${(-(k % 3) * .6).toFixed(1)}s;--fd:${(-(k % 5) * .48).toFixed(2)}s">` +
+                     `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(H * .021).toFixed(1)}" fill="${c}" opacity=".25"/>` +
+                     `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(H * .0085).toFixed(1)}" fill="${c}"/>` +
+                     `<circle cx="${(x - H * .0025).toFixed(1)}" cy="${(y - H * .0028).toFixed(1)}" r="${(H * .0027).toFixed(1)}" fill="#fff" opacity=".7"/></g>`;
           }
         });
         rope.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${paths}${bulbs}</svg>`;
@@ -605,7 +614,14 @@ const themes = {
         stage.append(bg, snow, rope, br, label, gifts);
         slots = ORDER.map(([li, ti]) => ({ li, ti, el: null, p: null }));
         shuffle(photos).slice(0, 6).forEach((p, i) => fill(slots[i], p, i * .35));
+        // motif de la guirlande : variée (change toute seule), scintillement, chenillard, respiration ou fixe
+        const MODES = ['chase', 'twinkle', 'fade', 'twinkle'];
+        let tk = 0, mi = 0;
+        const apply = () => { const g = settings.garland || 'mix'; stage.dataset.g = g === 'mix' ? MODES[mi % MODES.length] : g; };
+        apply();
+        garTimer = setInterval(() => { if (++tk % 9 === 0) mi++; apply(); }, 1000);
       },
+      unmount() { clearInterval(garTimer); },
       show(p, isNew) { step(isNew ? p : null); },
       sync(list) {
         const ids = new Set(list.map((q) => q.id));
