@@ -1,16 +1,16 @@
 {
-  "build": 13,
-  "version": "2.3",
-  "notes": "Impression des souvenirs sur imprimante photo (10x15)",
+  "build": 14,
+  "version": "2.3.1",
+  "notes": "Vidéo lue une seule fois (option pour la rejouer)",
   "files": {
-    "LISEZ-MOI.md": "924fa3efccdc8ce282e51914358e7382866bd2dde9fdb787f82012a8acd8f417",
-    "public/admin.html": "aa3fa5bd67dee23ab60e75fb3017962d798e06dc32fdd7abf6b984b1d36b4700",
+    "LISEZ-MOI.md": "7172320e1aaf47b27fd11a2de1ea297ba8a63acf94e86fe8f9fcbb9c28ee4f0b",
+    "public/admin.html": "adad6546747a79f01a897563841cde6e3cc80630f7b308088f1cf584ad46e384",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "14cf29f2c1d10ce56375e8300a75c51b55864bf925fe2b58ed59062d1b20ce43",
-    "public/wall.html": "4a581f0be13c4ae881eb22cff912c7e6f959327b13ab185a91077848a4b1938d",
-    "server.js": "61b952d5da7fb0a1c29c968142c9f079800819d1266f921c657c35a298a3bfde",
+    "public/wall.html": "54af4c31af8a3f7234c90ca6b8061a6ed1de6e12d64f35a408c8335eeb1744b6",
+    "server.js": "413883c3f619d5d6779bc7c5d4b289bb72136c0bf25a8c5f56123ee63d197402",
     "tests/smoke.js": "b802706198f553ff7789ebe55ae4c2010f02324815c83ccc1476f3d14110f099",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }

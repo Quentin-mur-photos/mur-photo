@@ -36,6 +36,7 @@ const DEFAULTS = {
   fun: true,
   allowVideo: false,
   videoSound: true,
+  videoReplay: false,
   heroEffect: 'mix',
   heroEmojis: '🎈🎉⭐💖🍰🥳🎁🍋',
   heroEntries: ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise'],
@@ -507,7 +508,7 @@ function applySettings(input) {
   if (typeof input.pin === 'string' && /^[0-9A-Za-z]{3,12}$/.test(input.pin)) s.pin = input.pin;
   if (THEMES.includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
-  bool('moderation'); bool('showQR'); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound');
+  bool('moderation'); bool('showQR'); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound'); bool('videoReplay');
   bool('printEnabled'); bool('printAuto'); str('printerName', 120); str('printPaper', 80); str('printBanner', 60);
   if (Number.isFinite(input.printMax)) s.printMax = Math.min(20, Math.max(0, Math.round(input.printMax)));
   bool('allowReactions'); bool('allowMessages'); bool('galleryOpen'); bool('music'); bool('themeAuto'); bool('keepAwake');

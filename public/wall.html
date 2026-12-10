@@ -850,7 +850,8 @@ function schedule() {
 function tick() {
   if (!heroBusy && cur) {
     const p = nextFromBag();
-    if (p && p.video) enqueueHero({ ...p, replay: true }); // une vidéo rejoue en grand à son tour
+    // une vidéo n'est lue en grand qu'une fois (à son arrivée) ; ensuite seule son image défile, sauf option « rejouer »
+    if (p && p.video && settings.videoReplay) enqueueHero({ ...p, replay: true });
     else if (p) cur.show(p, false);
   }
   schedule();
