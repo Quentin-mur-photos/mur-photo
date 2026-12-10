@@ -130,6 +130,9 @@
     <div class="row"><span>🎄 Guirlande du thème Noël</span><select id="garland" style="width:auto;max-width:60%"><option value="mix">Variée (change toute seule)</option><option value="twinkle">Scintillement</option><option value="chase">Chenillard</option><option value="fade">Respiration douce</option><option value="steady">Fixe</option></select></div>
     <div class="row"><span>Valider les photos avant affichage</span><span class="sw"><input type="checkbox" id="moderation"><i></i></span></div>
     <div class="row"><span>Afficher le QR code sur le mur</span><span class="sw"><input type="checkbox" id="showQR"><i></i></span></div>
+    <label>Taille du QR code : <span id="qrsz"></span> %</label>
+    <input type="range" id="qrSize" min="50" max="250" step="10">
+    <div class="row"><span>Afficher le lien sous le QR code</span><span class="sw"><input type="checkbox" id="qrShowUrl"><i></i></span></div>
     <div class="row"><span>Autocollants sur la photo (couronne, lunettes…)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
     <div class="row"><span>🎥 Autoriser les vidéos <small class="hint">(10 s max)</small></span><span class="sw"><input type="checkbox" id="allowVideo"><i></i></span></div>
     <div class="row"><span>✨ Accessoires sur les photos <small class="hint">(chapeaux, lunettes… ajoutés depuis le téléphone)</small></span><span class="sw"><input type="checkbox" id="allowDecor"><i></i></span></div>
@@ -348,7 +351,7 @@ function fillSettings() {
   const s = data.settings;
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
-  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay; $('allowDecor').checked = s.allowDecor !== false; $('garland').value = s.garland || 'mix'; showBg(s.bgFile);
+  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('qrSize').value = s.qrSize || 100; $('qrsz').textContent = s.qrSize || 100; $('qrShowUrl').checked = s.qrShowUrl !== false; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay; $('allowDecor').checked = s.allowDecor !== false; $('garland').value = s.garland || 'mix'; showBg(s.bgFile);
   $('allowReactions').checked = s.allowReactions !== false; $('allowMessages').checked = !!s.allowMessages; $('galleryOpen').checked = !!s.galleryOpen;
   $('eventCode').value = s.eventCode || ''; $('maxPerGuest').value = s.maxPerGuest || 0;
   $('music').checked = !!s.music; $('musicVolume').value = s.musicVolume ?? 40; $('mvv').textContent = $('musicVolume').value;
@@ -377,6 +380,7 @@ function fillSettings() {
 const markTheme = () => document.querySelectorAll('#themes button').forEach((b) => b.classList.toggle('on', b.dataset.t === theme));
 $('themes').onclick = (e) => { const b = e.target.closest('button'); if (b) { theme = b.dataset.t; markTheme(); } };
 $('interval').oninput = () => { $('ivl').textContent = $('interval').value; };
+$('qrSize').oninput = () => { $('qrsz').textContent = $('qrSize').value; };
 
 // ----- animation d'arrivée -----
 const ENT = [['pop', 'Apparition'], ['spin', 'Vrille'], ['drop', 'Chute avec rebonds'], ['flip', 'Retournement'], ['zoom', 'Zoom choc'], ['slide', 'Glissade'],
@@ -407,7 +411,7 @@ async function doSave() {
   const sel = $('addr').value;
   const body = {
     title: $('title').value, subtitle: $('subtitle').value, theme, interval: Number($('interval').value),
-    moderation: $('moderation').checked, showQR: $('showQR').checked, showNames: $('showNames').checked, fun: $('fun').checked, allowVideo: $('allowVideo').checked, videoSound: $('videoSound').checked, videoReplay: $('videoReplay').checked, allowDecor: $('allowDecor').checked, garland: $('garland').value,
+    moderation: $('moderation').checked, showQR: $('showQR').checked, qrSize: Number($('qrSize').value), qrShowUrl: $('qrShowUrl').checked, showNames: $('showNames').checked, fun: $('fun').checked, allowVideo: $('allowVideo').checked, videoSound: $('videoSound').checked, videoReplay: $('videoReplay').checked, allowDecor: $('allowDecor').checked, garland: $('garland').value,
     heroEffect: $('heroEffect').value, heroEmojis: $('heroEmojis').value, heroExit: $('heroExit').value,
     heroSeconds: Number($('heroSeconds').value), heroBadge: $('heroBadge').value, heroBadgeText: $('heroBadgeText').value,
     stickers: $('stickers').value, hats: $('hats').value,

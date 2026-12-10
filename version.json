@@ -1,16 +1,16 @@
 {
-  "build": 17,
-  "version": "2.5",
-  "notes": "Theme Dolce Vita Riviera avec fond personnalisable",
+  "build": 18,
+  "version": "2.5.1",
+  "notes": "Taille du QR code reglable et lien masquable",
   "files": {
-    "LISEZ-MOI.md": "2ef1591a3ca0d9a946b771780509a749130c687473a91b3aa5cd13b3625077fe",
-    "public/admin.html": "758a27473769e1769bb031c188f2ea3b38123637595aa97643e84ec9fdd6f3f0",
+    "LISEZ-MOI.md": "568a58f11cb6cafaf996840c7ee36cedc32e4e29e8b1342a013b05f57ca97e1a",
+    "public/admin.html": "3f81e988925e0f3a752217e45b52573aa1d8159e38e7789aad490d1acac93dc8",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "50b4754ccf631eedcd57cd8d89eb7ea68583c8ad4d0721d0f765233265bcebb1",
-    "public/wall.html": "2a1f61964ce34d240fe84d5f7717fb45ab52260634aeb007aa15b73240e0c8b5",
-    "server.js": "fea8bdaefb02bf337b40261342bb023f64970d6aaff81d732e86b8afd5b97d99",
+    "public/wall.html": "bc8646d7aff523a0a96d269ae1bb4f57ece3319f62cf586af4f98e5114394113",
+    "server.js": "784076431fa181ed42cdebb955d9df6232d5c9a1e0ec743189f602d5478df037",
     "tests/smoke.js": "dc661271e0cfe749422ed6edb85974b352c313ed8c01bb93ee07e19f2a218e4b",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }

@@ -34,6 +34,8 @@ const DEFAULTS = {
   interval: 6,
   moderation: true,
   showQR: true,
+  qrSize: 100,
+  qrShowUrl: true,
   showNames: true,
   fun: true,
   allowVideo: false,
@@ -513,7 +515,8 @@ function applySettings(input) {
   if (typeof input.pin === 'string' && /^[0-9A-Za-z]{3,12}$/.test(input.pin)) s.pin = input.pin;
   if (THEMES.includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
-  bool('moderation'); bool('showQR'); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound'); bool('videoReplay'); bool('allowDecor');
+  bool('moderation'); bool('showQR'); bool('qrShowUrl');
+  if (Number.isFinite(input.qrSize)) s.qrSize = Math.min(250, Math.max(50, Math.round(input.qrSize))); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound'); bool('videoReplay'); bool('allowDecor');
   bool('printEnabled'); bool('printAuto'); str('printerName', 120); str('printPaper', 80); str('printBanner', 60);
   if (Number.isFinite(input.printMax)) s.printMax = Math.min(20, Math.max(0, Math.round(input.printMax)));
   bool('allowReactions'); bool('allowMessages'); bool('galleryOpen'); bool('music'); bool('themeAuto'); bool('keepAwake');

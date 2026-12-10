@@ -20,10 +20,12 @@
   #qrcard { position: fixed; right: 2vw; bottom: 3vh; z-index: 60; background: #fff; color: #241b3a; text-align: center;
     border-radius: 2vh; padding: 1.4vh; box-shadow: 0 1vh 4vh rgba(0,0,0,.45);
     transition: right .9s ease, bottom .9s ease, transform .9s ease; transform-origin: bottom right; }
-  #qrcard canvas { width: 17vh; height: 17vh; display: block; border-radius: 1vh; margin: 0 auto; }
-  #qrcard b { display: block; font-size: 1.9vh; margin-top: .8vh; }
-  #qrcard span { display: block; font-size: 1.55vh; color: #7a7391; margin-top: .2vh; }
+  #qrcard { --qs: 1; padding: calc(1.4vh * var(--qs)); border-radius: calc(2vh * var(--qs)); }
+  #qrcard canvas { width: calc(17vh * var(--qs)); height: calc(17vh * var(--qs)); display: block; border-radius: 1vh; margin: 0 auto; }
+  #qrcard b { display: block; font-size: calc(1.9vh * var(--qs)); margin-top: .8vh; }
+  #qrcard span { display: block; font-size: calc(1.55vh * var(--qs)); color: #7a7391; margin-top: .2vh; }
   #qrcard.hidden { display: none; }
+  #qrcard.nourl span { display: none; }
   body.empty #qrcard { right: 50%; bottom: 50%; transform: translate(50%, 50%) scale(1.9); transform-origin: center; }
   #emptymsg { display: none; position: fixed; inset: 0; z-index: 55; align-items: center; justify-content: center;
     font-size: 5vh; font-weight: 700; text-align: center; padding: 0 10vw; }
@@ -1107,6 +1109,8 @@ function applySettings() {
   if (window.rvUpdate) window.rvUpdate();
   document.title = settings.title || 'Mur photo';
   $('qrcard').classList.toggle('hidden', !settings.showQR);
+  $('qrcard').classList.toggle('nourl', settings.qrShowUrl === false);
+  $('qrcard').style.setProperty('--qs', ((settings.qrSize || 100) / 100).toFixed(2));
   document.body.classList.toggle('noqr', !settings.showQR);
 }
 
