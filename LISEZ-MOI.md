@@ -91,6 +91,17 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 - **Caméra avant ou arrière** : « Filmer une vidéo » ouvre la caméra arrière, « 🤳 Filmer avec la caméra avant » le selfie. Avec « Filmer ici » (mode Internet), un bouton 🔄 bascule d'une caméra à l'autre.
 - **Arrêter avant 10 s** : pendant un enregistrement « Filmer ici », le bouton devient « ■ Arrêter l'enregistrement ».
 
+## Impression des souvenirs (imprimante photo, ex. DNP DS620, papier 10×15)
+1. Installe l'imprimante sous Windows avec son pilote, comme d'habitude, et vérifie qu'elle imprime une page de test.
+2. Dans l'administration, section **🖨️ Impression des souvenirs** : clique sur **🔍 Détecter**, choisis ton imprimante et le format du papier 10×15 (souvent « 4x6 » ou « 6x4 »), puis **Enregistre**.
+3. Fais une **impression de test** : elle imprime la dernière photo validée. Si les marges ou le sens ne te plaisent pas, essaie un autre format de papier dans la liste.
+4. Active **Autoriser les invités à imprimer**. Un bouton « 🖨️ Imprimer cette photo » apparaît alors dans la galerie du téléphone (onglet ❤️ Galerie ou 🖨️ Imprimer).
+- **Validation** : par défaut, chaque demande attend ton « ✓ Imprimer » dans la liste. Avec « Imprimer sans validation », tout part tout seul.
+- **Limite** : nombre de tirages par personne (2 par défaut, 0 = illimité). Une demande échouée n'est pas comptée.
+- **Bandeau** : un titre facultatif est imprimé en bas de chaque tirage.
+- Les demandes passent une par une. Si l'impression échoue (imprimante éteinte, plus de papier), la demande reste dans la liste avec un bouton « ↻ Réessayer ».
+- Seules les photos s'impriment, pas les vidéos.
+
 ## Quand une photo est validée
 
 Elle s'affiche en grand avec des confettis et le prénom de l'invité, puis rejoint le thème en cours.

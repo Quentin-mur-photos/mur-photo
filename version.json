@@ -1,16 +1,16 @@
 {
-  "build": 12,
+  "build": 13,
   "version": "2.3",
-  "notes": "Impression des souvenirs sur imprimante photo (10x15) : demandes des invités, validation, limite par personne, bandeau",
+  "notes": "Impression des souvenirs sur imprimante photo (10x15)",
   "files": {
-    "LISEZ-MOI.md": "6fefd3b51c27558dbc2a20d802dcd4a893bdeefb8f1ba7c1f9dba8dec47a1c4c",
+    "LISEZ-MOI.md": "924fa3efccdc8ce282e51914358e7382866bd2dde9fdb787f82012a8acd8f417",
     "public/admin.html": "aa3fa5bd67dee23ab60e75fb3017962d798e06dc32fdd7abf6b984b1d36b4700",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "14cf29f2c1d10ce56375e8300a75c51b55864bf925fe2b58ed59062d1b20ce43",
     "public/wall.html": "4a581f0be13c4ae881eb22cff912c7e6f959327b13ab185a91077848a4b1938d",
-    "server.js": "bb88d7adef6b987e7415cb381bd132dee86f15fa47f02e55a8bc9a142bc8bcbe",
+    "server.js": "61b952d5da7fb0a1c29c968142c9f079800819d1266f921c657c35a298a3bfde",
     "tests/smoke.js": "b802706198f553ff7789ebe55ae4c2010f02324815c83ccc1476f3d14110f099",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }

@@ -448,7 +448,8 @@ foreach ($z in $t.PaperSizes) { Write-Output ('Z|' + $z.PaperName + '|' + $z.Wid
 `;
 function writeScript(name, body) {
   const f = path.join(DATA, name);
-  try { if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== body) fs.writeFileSync(f, '﻿' + body.replace(/\r?\n/g, '\r\n'), 'utf8'); } catch (_) {}
+  const want = '\ufeff' + body.replace(/\r?\n/g, '\r\n');
+  try { if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== want) fs.writeFileSync(f, want, 'utf8'); } catch (_) {}
   return f;
 }
 function listPrinters(printer, cb) {
