@@ -13,6 +13,7 @@ const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PHOTOS = path.join(DATA, 'photos');
 const TPL = path.join(DATA, 'templates');
 const MUSIC = path.join(DATA, 'music');
+const BG = path.join(DATA, 'bg');
 const STATE_FILE = path.join(DATA, 'state.json');
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const MAX_VIDEO = 60 * 1024 * 1024;
@@ -21,8 +22,9 @@ const VIDEO_MAX_S = 10;
 fs.mkdirSync(PHOTOS, { recursive: true });
 fs.mkdirSync(TPL, { recursive: true });
 fs.mkdirSync(MUSIC, { recursive: true });
+fs.mkdirSync(BG, { recursive: true });
 
-const THEMES = ['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic', 'potpourri', 'noel'];
+const THEMES = ['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic', 'potpourri', 'noel', 'riviera'];
 const REACTIONS = ['❤️', '😂', '😮', '👏', '🔥'];
 const DEFAULT_PIN = '1234';
 const DEFAULTS = {
@@ -39,6 +41,7 @@ const DEFAULTS = {
   videoReplay: false,
   allowDecor: true,
   garland: 'mix',
+  bgFile: '',
   heroEffect: 'mix',
   heroEmojis: '🎈🎉⭐💖🍰🥳🎁🍋',
   heroEntries: ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise'],
@@ -110,7 +113,7 @@ function backupPhoto(photo) {
 }
 function backupAll() {
   state.photos.forEach(backupPhoto);
-  for (const [dir, sub] of [[TPL, 'templates'], [MUSIC, 'music']]) {
+  for (const [dir, sub] of [[TPL, 'templates'], [MUSIC, 'music'], [BG, 'bg']]) {
     try { for (const f of fs.readdirSync(dir)) backupCopy(path.join(dir, f), sub); } catch (_) {}
   }
   backupCopy(STATE_FILE, '');
@@ -594,6 +597,7 @@ const server = http.createServer(async (req, res) => {
         return sendFile(res, path.join(PHOTOS, file), { 'Cache-Control': 'public, max-age=31536000, immutable' });
       }
 
+      if (p.startsWith('/bg/')) return sendFile(res, path.join(BG, path.basename(p)), { 'Cache-Control': 'public, max-age=86400' });
       if (p.startsWith('/templates/')) {
         return sendFile(res, path.join(TPL, path.basename(p)), { 'Cache-Control': 'public, max-age=31536000, immutable' });
       }
@@ -818,6 +822,24 @@ const server = http.createServer(async (req, res) => {
         }
         if (p === '/api/admin/preview') { broadcast('preview'); return json(res, { ok: true }); }
 
+        // Image de fond personnalisée (thème Dolce Vita Riviera)
+        if (p === '/api/admin/bg') {
+          const buf = await readBody(req, 14 * 1024 * 1024);
+          const ext = detectType(buf);
+          if (!ext) return json(res, { error: 'Format non supporté (JPEG, PNG ou WebP).' }, 415);
+          const old = state.settings.bgFile;
+          const file = 'bg-' + crypto.randomBytes(4).toString('hex') + ext;
+          fs.writeFileSync(path.join(BG, file), buf);
+          state.settings.bgFile = file; if (old) fs.unlink(path.join(BG, old), () => {});
+          save(); backupCopy(path.join(BG, file), 'bg'); broadcast('settings');
+          return json(res, { ok: true, file });
+        }
+        if (p === '/api/admin/bg/delete') {
+          const old = state.settings.bgFile; state.settings.bgFile = '';
+          if (old) fs.unlink(path.join(BG, old), () => {});
+          save(); broadcast('settings');
+          return json(res, { ok: true });
+        }
         // File d'impression
         const pj = p.match(/^\/api\/admin\/prints\/([0-9a-f]+)\/(approve|reject|retry|delete)$/);
         if (pj) {

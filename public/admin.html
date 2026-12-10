@@ -112,6 +112,7 @@
       <button data-t="party">🎉 Fête</button>
       <button data-t="dolce">🍋 Dolce Vita</button>
       <button data-t="noel">🎄 Noël</button>
+      <button data-t="riviera">🛵 Dolce Vita Riviera</button>
       <button data-t="bounce">🏀 Rebond</button>
       <button data-t="rain">🌧️ Pluie de photos</button>
       <button data-t="film">🎬 Pellicule</button>
@@ -120,6 +121,9 @@
       <button data-t="potpourri">🌀 Pot-pourri</button>
     </div>
 
+    <div class="row" style="flex-wrap:wrap;gap:8px"><span>🛵 Fond du thème Riviera <small id="bgState" style="opacity:.7"></small></span>
+      <span><label class="btn" style="display:inline-block;cursor:pointer">Choisir une image…<input type="file" id="bgAdd" accept="image/jpeg,image/png,image/webp" style="display:none"></label>
+      <button id="bgDel" type="button" style="display:none">Retirer</button></span></div>
     <label>Durée d'affichage : <span id="ivl"></span> s</label>
     <input type="range" id="interval" min="2" max="20" step="1">
 
@@ -332,17 +336,19 @@ async function refresh() {
   data = await api('/api/admin/photos');
   if (!tplLoaded) { tplLoaded = true; loadTpls().catch(() => { tplLoaded = false; }); }
   if (!settingsLoaded) { fillSettings(); settingsLoaded = true; loadTracks(); }
+  showBg(data.settings.bgFile);
   $('pinWarn').style.display = data.settings.pin === '1234' ? '' : 'none';
   showBackup(data.backup);
   render(); renderMsgs(); renderPrints();
 }
 
+function showBg(f) { $('bgState').textContent = f ? '(image personnalisée en place)' : '(aucune image : décor par défaut)'; $('bgDel').style.display = f ? '' : 'none'; }
 function fillSettings() {
   $('ver').textContent = data.info.version ? ' · v' + data.info.version : '';
   const s = data.settings;
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
-  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay; $('allowDecor').checked = s.allowDecor !== false; $('garland').value = s.garland || 'mix';
+  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay; $('allowDecor').checked = s.allowDecor !== false; $('garland').value = s.garland || 'mix'; showBg(s.bgFile);
   $('allowReactions').checked = s.allowReactions !== false; $('allowMessages').checked = !!s.allowMessages; $('galleryOpen').checked = !!s.galleryOpen;
   $('eventCode').value = s.eventCode || ''; $('maxPerGuest').value = s.maxPerGuest || 0;
   $('music').checked = !!s.music; $('musicVolume').value = s.musicVolume ?? 40; $('mvv').textContent = $('musicVolume').value;
@@ -641,6 +647,17 @@ $('musicAdd').onchange = async (e) => {
   }
   loadTracks();
 };
+
+$('bgAdd').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  toast('Envoi de l\'image…');
+  try {
+    const r = await fetch('/api/admin/bg', { method: 'POST', headers: { 'x-pin': PIN, 'Content-Type': 'application/octet-stream' }, body: f });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Échec');
+    toast('Image de fond enregistrée'); refresh();
+  } catch (err) { toast(err.message); }
+};
+$('bgDel').onclick = async () => { await api('/api/admin/bg/delete', { method: 'POST', body: '{}' }); toast('Image retirée'); refresh(); };
 
 // ================= Impression =================
 function setOpts(sel, items, current) {

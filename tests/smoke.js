@@ -139,6 +139,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('sauvegarde : numerotee dans l\'ordre d\'envoi, sans miniatures', bp.length > 0 && bp.every((f) => /^\d+\.(png|jpg|webp)$/.test(f)) && bp.includes('1.png') && bp.includes('2.png'), bp);
     check('etat sauvegarde', bf.some((f) => /state\.json$/.test(f)), bf);
 
+    console.log('Fond personnalise (theme Riviera)');
+    r = await admin('POST', '/api/admin/bg', Buffer.from('pas une image'));
+    check('fond : fichier non image refuse', r.status === 415, r.status);
+    r = await admin('POST', '/api/admin/bg', PNG);
+    check('fond : image acceptee', r.status === 200 && r.json && /^bg-.*\.png$/.test(r.json.file), r.json);
+    const bgf = r.json && r.json.file;
+    r = await req('GET', '/api/photos');
+    check('fond : annonce au mur', r.json && r.json.settings && r.json.settings.bgFile === bgf, r.json && r.json.settings && r.json.settings.bgFile);
+    r = await req('GET', '/bg/' + bgf, { raw: true });
+    check('fond : servi', r.status === 200 && r.buf.length === PNG.length, r.status);
+    await admin('POST', '/api/admin/settings', { theme: 'riviera' });
+    r = await req('GET', '/api/photos');
+    check('theme riviera accepte', r.json.settings.theme === 'riviera', r.json.settings.theme);
+    r = await admin('POST', '/api/admin/bg/delete', {});
+    check('fond : retire', r.status === 200, r.status);
+    r = await req('GET', '/bg/' + bgf, { raw: true });
+    check('fond : plus servi apres retrait', r.status === 404, r.status);
+    await admin('POST', '/api/admin/settings', { theme: 'dolce' });
+
     console.log('Securite administration');
     const remote = { 'x-forwarded-for': '203.0.113.9' };
     r = await admin('GET', '/api/admin/photos', undefined, { ...remote, 'x-pin': '1234' });

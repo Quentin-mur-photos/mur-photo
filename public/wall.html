@@ -131,6 +131,22 @@
   @keyframes dvsway { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
 
 
+  /* ---------- Thème : Dolce Vita Riviera (fond personnalisable) ---------- */
+  .t-riviera { background: linear-gradient(#bfe3f7, #fff7dc); }
+  body[data-theme="riviera"] #head { display: none; }
+  body[data-theme="riviera"] #topshade { display: none; }
+  .rvband { position: absolute; left: 0; right: 0; background: radial-gradient(circle, #f2c200 0 13%, transparent 14%), conic-gradient(from 45deg, #1e5aa8 0 25%, #fff 0 50%, #1e5aa8 0 75%, #fff 0); background-size: 6vh 6vh, 6vh 6vh; }
+  .rvimg { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
+  .rvribbon { position: absolute; background: linear-gradient(#ffe36a, #f7c71a); border: .4vh solid #d9a400; border-radius: .8vh; box-shadow: 0 .5vh 1.2vh rgba(0,0,0,.25); }
+  .rvtitle, .rvsub { position: absolute; text-align: center; white-space: nowrap; font-family: "Ink Free", "Segoe Script", "Brush Script MT", "Lucida Handwriting", cursive; font-weight: 700; color: #1b4fa0;
+    transform: translateX(-50%); z-index: 6; }
+  .rvtitle { text-shadow: 0 0 .5vh #fff, 0 0 1.2vh #fff, .2vh .3vh 0 rgba(255,255,255,.9); }
+  .rvsub { color: #0f3f86; }
+  .rvrope { position: absolute; inset: 0; pointer-events: none; }
+  body[data-theme="riviera"] .dv { background: #fff; border: .35vh solid #f2c200; box-shadow: 0 1.2vh 2.6vh rgba(10,50,110,.4); }
+  body[data-theme="riviera"] .dv .n { color: #1b4fa0; }
+  body[data-theme="riviera"] .peg { background: linear-gradient(90deg, #d9a35b, #b8793a 60%, #d9a35b); }
+
   /* ---------- Thème : Noël ---------- */
   .t-noel { background: radial-gradient(ellipse at 50% 0%, #1f7a49 0, #12532f 42%, #0a3320 80%, #06241a 100%); }
   body[data-theme="noel"] #head { color: #fff; text-shadow: 0 .3vh .9vh rgba(0,0,0,.55); }
@@ -631,6 +647,108 @@ const themes = {
       },
     };
   },
+  riviera() {
+    const SLOTS = [{ t: .1 }, { t: .5 }, { t: .9 }];
+    let slots = [], lastSlot = -1, R = null, els = {};
+    const shown = () => slots.filter((s) => s.p).map((s) => s.p.id);
+    const candidate = () => { const ids = shown(); return shuffle(photos).find((q) => !ids.includes(q.id)); };
+    // rectangle occupé par l'image de fond (ratio 2,5:1), centré dans l'écran
+    function rect() {
+      const W = innerWidth, H = innerHeight, iw = Math.min(W, H * 2.5), ih = iw / 2.5;
+      return { W, H, iw, ih, ox: (W - iw) / 2, oy: (H - ih) / 2 };
+    }
+    function geom(s) {
+      const r = R, x0 = r.ox + r.iw * .30, x1 = r.ox + r.iw * .70, y = r.oy + r.ih * .40, sag = r.ih * .03;
+      const t = s.t;
+      return { x: x0 + (x1 - x0) * t, y: y + 4 * sag * t * (1 - t), w: Math.min(r.iw * .115, r.ih * .25) };
+    }
+    function release(slot) {
+      const old = slot.el;
+      if (old) { old.classList.add('fall'); setTimeout(() => old.remove(), 1000); }
+      slot.el = null; slot.p = null;
+    }
+    function fill(slot, p, delay) {
+      const g = geom(slot);
+      release(slot);
+      const el = div('dvs'), card = div('dv'), im = new Image();
+      el.style.cssText = `left:${(g.x - g.w / 2).toFixed(1)}px;top:${(g.y - 8).toFixed(1)}px;width:${g.w.toFixed(1)}px;animation-delay:${delay || 0}s`;
+      card.style.animationDelay = (-rand(0, 4)).toFixed(2) + 's';
+      im.src = p.url; im.style.height = g.w.toFixed(1) + 'px'; card.append(im);
+      { const t = tag(p, 'n'); if (t) card.append(t); if (p.caption) card.classList.add('hc'); }
+      card.append(div('lm', pick(['🍋', '🌸', '🛵', '⛵', '🍋', '🌺'])));
+      el.append(div('peg'), card); stage.append(el);
+      slot.el = el; slot.p = p;
+    }
+    function step(p0) {
+      const p = p0 || candidate();
+      if (!p || shown().includes(p.id)) return;
+      let slot = slots.find((s) => !s.p);
+      if (!slot) {
+        const opts = slots.map((_, i) => i).filter((i) => i !== lastSlot);
+        slot = slots[opts[(Math.random() * opts.length) | 0]];
+      }
+      lastSlot = slots.indexOf(slot);
+      fill(slot, p);
+    }
+    // (re)dessine le décor, le titre et le ruban d'après les réglages
+    function layout() {
+      R = rect();
+      const r = R, has = !!settings.bgFile;
+      els.bg.innerHTML = '';
+      if (has) {
+        const im = div('rvimg');
+        im.style.cssText = `left:${r.ox}px;top:${r.oy}px;width:${r.iw}px;height:${r.ih}px;background-image:url(/bg/${encodeURIComponent(settings.bgFile)})`;
+        els.bg.append(im);
+      }
+      // bandes de carreaux qui prolongent les bordures de l'image (ou tout l'écran sans image)
+      const topH = has ? r.oy : r.H * .1, botTop = has ? r.oy + r.ih : r.H * .9;
+      if (topH > 2) { const b = div('rvband'); b.style.cssText = `top:0;height:${topH}px`; els.bg.append(b); }
+      if (r.H - botTop > 2) { const b = div('rvband'); b.style.cssText = `top:${botTop}px;height:${r.H - botTop}px`; els.bg.append(b); }
+      if (!has) {
+        const rb = div('rvribbon'); rb.style.cssText = `left:${r.W * .32}px;width:${r.W * .36}px;top:${r.H * .8}px;height:${r.H * .1}px`; els.bg.append(rb);
+      }
+      const title = (settings.title || '').trim(), sub = (settings.subtitle || '').trim();
+      const tl = els.title, sl = els.sub;
+      tl.textContent = title; sl.textContent = sub;
+      const tfs = r.ih * .105 * Math.min(1, 16 / Math.max(title.length, 1));
+      tl.style.cssText = `left:${r.W / 2}px;top:${r.oy + r.ih * .17}px;font-size:${tfs}px;max-width:${r.iw * .6}px`;
+      const sfs = r.ih * .05 * Math.min(1, 24 / Math.max(sub.length, 1));
+      sl.style.cssText = `left:${r.W / 2}px;top:${has ? r.oy + r.ih * .835 : r.H * .825}px;font-size:${sfs}px`;
+      // corde où sont pendues les photos
+      const x0 = r.ox + r.iw * .28, x1 = r.ox + r.iw * .72, y = r.oy + r.ih * .40, sag = r.ih * .03;
+      const d = `M${x0},${y} Q${(x0 + x1) / 2},${y + 2 * sag} ${x1},${y}`;
+      els.rope.innerHTML = `<svg width="${r.W}" height="${r.H}" viewBox="0 0 ${r.W} ${r.H}"><path d="${d}" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="${r.ih * .01}" transform="translate(0,${r.ih * .005})"/><path d="${d}" fill="none" stroke="#c9a15a" stroke-width="${r.ih * .008}" stroke-linecap="round"/></svg>`;
+    }
+    function relayout() {
+      layout();
+      slots.forEach((s) => { if (s.p) { const p = s.p; fill(s, p); } });
+    }
+    return {
+      mount() {
+        els.bg = div('dvbg'); els.rope = div('rvrope'); els.title = div('rvtitle'); els.sub = div('rvsub');
+        const SN = ['🍋', '🌸', '🍋', '🌿', '🌸', '🍋'];
+        const fx = div('dvbg'); fx.style.pointerEvents = 'none';
+        for (let i = 0; i < 9; i++) {
+          const l = div('lem', SN[i % SN.length]);
+          l.style.cssText = `left:${rand(1, 97).toFixed(1)}%;--s:${rand(2.6, 5.2).toFixed(1)}vh;--d:${rand(14, 26).toFixed(1)}s;--dl:${(-rand(0, 26)).toFixed(1)}s;opacity:${rand(.6, .95).toFixed(2)}`;
+          fx.append(l);
+        }
+        stage.append(els.bg, els.rope, els.title, els.sub, fx);
+        layout();
+        slots = SLOTS.map((s) => ({ t: s.t, el: null, p: null }));
+        shuffle(photos).slice(0, 3).forEach((p, i) => fill(slots[i], p, i * .35));
+        window.rvUpdate = relayout;
+      },
+      unmount() { window.rvUpdate = null; },
+      show(p, isNew) { step(isNew ? p : null); },
+      sync(list) {
+        const ids = new Set(list.map((q) => q.id));
+        slots.forEach((s) => { if (s.p && !ids.has(s.p.id)) { const c = candidate(); if (c) fill(s, c); else release(s); } });
+        let c;
+        while (slots.some((s) => !s.p) && (c = candidate())) fill(slots.find((s) => !s.p), c);
+      },
+    };
+  },
   bounce() {
     const MAX = 6; let items = [], raf = 0, last = 0, T = 0, alive = true;
     function add(p) {
@@ -986,6 +1104,7 @@ function switchTheme(name) {
 function applySettings() {
   $('title').textContent = settings.title || '';
   $('subtitle').textContent = settings.subtitle || '';
+  if (window.rvUpdate) window.rvUpdate();
   document.title = settings.title || 'Mur photo';
   $('qrcard').classList.toggle('hidden', !settings.showQR);
   document.body.classList.toggle('noqr', !settings.showQR);
