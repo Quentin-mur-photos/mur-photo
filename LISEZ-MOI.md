@@ -102,6 +102,10 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 - Les demandes passent une par une. Si l'impression échoue (imprimante éteinte, plus de papier), la demande reste dans la liste avec un bouton « ↻ Réessayer ».
 - Seules les photos s'impriment, pas les vidéos.
 
+## Thème Noël et accessoires sur les photos
+- **🎄 Noël** : thème à choisir dans l'administration (guirlandes lumineuses clignotantes, neige qui tombe, cadeaux, sapins, petits ornements sur chaque photo). Chaque photo n'y apparaît qu'une fois.
+- **✨ Accessoires** : sur le téléphone, une fois les photos choisies, un bouton « ✨ Décorer » apparaît sur chaque vignette. L'invité ajoute des accessoires (chapeaux, lunettes, nez et moustaches, fête, Noël, cœurs, rigolo), les **déplace avec le doigt**, les **agrandit et les fait pivoter à deux doigts** (ou avec les boutons ➖ ➕ ↺ ↻ ↔ 🗑), puis valide. Les accessoires sont incrustés dans la photo envoyée. Un interrupteur « ✨ Accessoires sur les photos » dans l'administration permet de les couper.
+
 ## Quand une photo est validée
 
 Elle s'affiche en grand avec des confettis et le prénom de l'invité, puis rejoint le thème en cours.

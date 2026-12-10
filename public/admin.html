@@ -111,6 +111,7 @@
       <button data-t="mosaic">🧩 Mosaïque</button>
       <button data-t="party">🎉 Fête</button>
       <button data-t="dolce">🍋 Dolce Vita</button>
+      <button data-t="noel">🎄 Noël</button>
       <button data-t="bounce">🏀 Rebond</button>
       <button data-t="rain">🌧️ Pluie de photos</button>
       <button data-t="film">🎬 Pellicule</button>
@@ -126,6 +127,7 @@
     <div class="row"><span>Afficher le QR code sur le mur</span><span class="sw"><input type="checkbox" id="showQR"><i></i></span></div>
     <div class="row"><span>Autocollants sur la photo (couronne, lunettes…)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
     <div class="row"><span>🎥 Autoriser les vidéos <small class="hint">(10 s max)</small></span><span class="sw"><input type="checkbox" id="allowVideo"><i></i></span></div>
+    <div class="row"><span>✨ Accessoires sur les photos <small class="hint">(chapeaux, lunettes… ajoutés depuis le téléphone)</small></span><span class="sw"><input type="checkbox" id="allowDecor"><i></i></span></div>
     <div class="row"><span>🔁 Rejouer les vidéos à chaque tour <small class="hint">(sinon : une seule lecture)</small></span><span class="sw"><input type="checkbox" id="videoReplay"><i></i></span></div>
     <div class="row"><span>🔊 Son des vidéos sur le mur</span><span class="sw"><input type="checkbox" id="videoSound"><i></i></span></div>
     <div class="row"><span>Afficher les prénoms</span><span class="sw"><input type="checkbox" id="showNames"><i></i></span></div>
@@ -339,7 +341,7 @@ function fillSettings() {
   const s = data.settings;
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
-  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay;
+  $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay; $('allowDecor').checked = s.allowDecor !== false;
   $('allowReactions').checked = s.allowReactions !== false; $('allowMessages').checked = !!s.allowMessages; $('galleryOpen').checked = !!s.galleryOpen;
   $('eventCode').value = s.eventCode || ''; $('maxPerGuest').value = s.maxPerGuest || 0;
   $('music').checked = !!s.music; $('musicVolume').value = s.musicVolume ?? 40; $('mvv').textContent = $('musicVolume').value;
@@ -398,7 +400,7 @@ async function doSave() {
   const sel = $('addr').value;
   const body = {
     title: $('title').value, subtitle: $('subtitle').value, theme, interval: Number($('interval').value),
-    moderation: $('moderation').checked, showQR: $('showQR').checked, showNames: $('showNames').checked, fun: $('fun').checked, allowVideo: $('allowVideo').checked, videoSound: $('videoSound').checked, videoReplay: $('videoReplay').checked,
+    moderation: $('moderation').checked, showQR: $('showQR').checked, showNames: $('showNames').checked, fun: $('fun').checked, allowVideo: $('allowVideo').checked, videoSound: $('videoSound').checked, videoReplay: $('videoReplay').checked, allowDecor: $('allowDecor').checked,
     heroEffect: $('heroEffect').value, heroEmojis: $('heroEmojis').value, heroExit: $('heroExit').value,
     heroSeconds: Number($('heroSeconds').value), heroBadge: $('heroBadge').value, heroBadgeText: $('heroBadgeText').value,
     stickers: $('stickers').value, hats: $('hats').value,

@@ -131,6 +131,22 @@
   @keyframes dvsway { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }
 
 
+  /* ---------- Thème : Noël ---------- */
+  .t-noel { background: radial-gradient(ellipse at 50% 0%, #1f7a49 0, #12532f 42%, #0a3320 80%, #06241a 100%); }
+  body[data-theme="noel"] #head { color: #fff; text-shadow: 0 .3vh .9vh rgba(0,0,0,.55); }
+  body[data-theme="noel"] #topshade { display: none; }
+  .nlsnow { position: absolute; left: 0; right: 0; bottom: 0; height: 8.5vh; background:
+    radial-gradient(circle at 10% 100%, #fff 0 5vh, transparent 5.2vh), radial-gradient(circle at 30% 100%, #f3f8ff 0 6.5vh, transparent 6.7vh),
+    radial-gradient(circle at 52% 100%, #fff 0 5.5vh, transparent 5.7vh), radial-gradient(circle at 73% 100%, #f3f8ff 0 6.8vh, transparent 7vh),
+    radial-gradient(circle at 92% 100%, #fff 0 5.2vh, transparent 5.4vh), linear-gradient(#fff, #e9f1fb); filter: drop-shadow(0 -.4vh .8vh rgba(0,0,0,.25)); }
+  .nlgifts { position: absolute; left: 1.5vw; bottom: 3.6vh; font-size: 7.5vh; line-height: 1; letter-spacing: -.8vh; filter: drop-shadow(0 .6vh .6vh rgba(0,0,0,.35)); }
+  body[data-theme="noel"] .dvlabel { background: #b3202a; border-color: #f2c94c; color: #fff4c2; font-family: "Segoe Script", "Brush Script MT", Georgia, serif; font-style: normal; }
+  body[data-theme="noel"] .dv { background: #fffdf8; border-top: .7vh solid #c4232d; }
+  body[data-theme="noel"] .dv .n { color: #1b5e3a; }
+  body[data-theme="noel"] .peg { background: linear-gradient(90deg, #d93a3a, #a31f27 60%, #d93a3a); }
+  .nlb { animation: nltw 1.5s ease-in-out infinite alternate; }
+  @keyframes nltw { from { opacity: .35; } to { opacity: 1; } }
+
   /* ---------- Cartes mobiles (Rebond + Pluie) ---------- */
   .bn { position: absolute; left: 0; top: 0; background: #fff; padding: .9vh .9vh 3.4vh; border-radius: 1.2vh; box-shadow: 0 1vh 3vh rgba(0,0,0,.45); will-change: transform; }
   .bn img { display: block; width: 100%; object-fit: cover; border-radius: .6vh; background: #ddd; }
@@ -505,6 +521,88 @@ const themes = {
         const br = div('dvbr', '🍃🍋🍋🍃');
         const tiles = div('dvtiles'), label = div('dvlabel', '🍋 La Dolce Vita 🍋');
         stage.append(bg, rope, br, tiles, label);
+        slots = ORDER.map(([li, ti]) => ({ li, ti, el: null, p: null }));
+        shuffle(photos).slice(0, 6).forEach((p, i) => fill(slots[i], p, i * .35));
+      },
+      show(p, isNew) { step(isNew ? p : null); },
+      sync(list) {
+        const ids = new Set(list.map((q) => q.id));
+        slots.forEach((s) => { if (s.p && !ids.has(s.p.id)) { const c = candidate(); if (c) fill(s, c); else release(s); } });
+        let c;
+        while (slots.some((s) => !s.p) && (c = candidate())) fill(slots.find((s) => !s.p), c);
+      },
+    };
+  },
+  noel() {
+    const LINES = [{ y: .15, ts: [.22, .52, .82] }, { y: .52, ts: [.12, .40, .68] }];
+    const ORDER = [[0, 1], [1, 1], [0, 0], [1, 2], [0, 2], [1, 0]];
+    let slots = [], lastSlot = -1;
+    const shown = () => slots.filter((s) => s.p).map((s) => s.p.id);
+    const candidate = () => { const ids = shown(); return shuffle(photos).find((q) => !ids.includes(q.id)); };
+    function geom(li, ti) {
+      const W = innerWidth, H = innerHeight, t = LINES[li].ts[ti], sag = .03 * H;
+      return { x: W * t, y: H * LINES[li].y + 4 * sag * t * (1 - t), w: Math.min(W * .21, H * .27) };
+    }
+    function release(slot) {
+      const old = slot.el;
+      if (old) { old.classList.add('fall'); setTimeout(() => old.remove(), 1000); }
+      slot.el = null; slot.p = null;
+    }
+    function fill(slot, p, delay) {
+      const g = geom(slot.li, slot.ti);
+      release(slot);
+      const el = div('dvs'), card = div('dv'), im = new Image();
+      el.style.cssText = `left:${(g.x - g.w / 2).toFixed(1)}px;top:${(g.y - 8).toFixed(1)}px;width:${g.w.toFixed(1)}px;animation-delay:${delay || 0}s`;
+      card.style.animationDelay = (-rand(0, 4)).toFixed(2) + 's';
+      im.src = p.url; im.style.height = g.w.toFixed(1) + 'px'; card.append(im);
+      { const t = tag(p, 'n'); if (t) card.append(t); if (p.caption) card.classList.add('hc'); }
+      card.append(div('lm', pick(['🎅', '🎄', '⭐', '🔔', '🎁', '🦌', '⛄'])));
+      el.append(div('peg'), card); stage.append(el);
+      slot.el = el; slot.p = p;
+    }
+    function step(p0) {
+      const p = p0 || candidate();
+      if (!p || shown().includes(p.id)) return;
+      let slot = slots.find((s) => !s.p);
+      if (!slot) {
+        const opts = slots.map((_, i) => i).filter((i) => i !== lastSlot);
+        slot = slots[opts[(Math.random() * opts.length) | 0]];
+      }
+      lastSlot = slots.indexOf(slot);
+      fill(slot, p);
+    }
+    return {
+      mount() {
+        const W = innerWidth, H = innerHeight;
+        const bg = div('dvbg');
+        const SN = ['❄️', '❄️', '❄️', '✨', '❅', '⭐'];
+        for (let i = 0; i < 22; i++) {
+          const l = div('lem', SN[i % SN.length]);
+          l.style.cssText = `left:${rand(1, 97).toFixed(1)}%;--s:${rand(2.6, 6.5).toFixed(1)}vh;--d:${rand(10, 24).toFixed(1)}s;--dl:${(-rand(0, 24)).toFixed(1)}s;opacity:${rand(.55, .95).toFixed(2)}`;
+          bg.append(l);
+        }
+        const rope = div('dvrope');
+        let paths = '', bulbs = '';
+        const LC = ['#ff3b3b', '#ffd23d', '#47d4ff', '#7dff6b', '#ff7ad9'];
+        LINES.forEach((L, li) => {
+          const y0 = H * L.y, sag = .03 * H, ctlY = y0 + 2 * sag;
+          const d = `M0,${y0.toFixed(1)} Q${W / 2},${ctlY.toFixed(1)} ${W},${y0.toFixed(1)}`;
+          paths += `<path d="${d}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="${H * .013}" transform="translate(0,${H * .006})"/>` +
+                   `<path d="${d}" fill="none" stroke="#0e6b37" stroke-width="${H * .011}" stroke-linecap="round"/>` +
+                   `<path d="${d}" fill="none" stroke="#2fa05a" stroke-width="${H * .004}" stroke-dasharray="${H * .006} ${H * .012}" stroke-linecap="round"/>`;
+          const N = 30;
+          for (let k = 1; k < N; k++) {
+            const t = k / N, x = (1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * (W / 2) + t * t * W;
+            const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * ctlY + t * t * y0 + H * .012;
+            const c = LC[(k + li) % LC.length];
+            bulbs += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(H * .021).toFixed(1)}" fill="${c}" opacity=".22"/>` +
+                     `<circle class="nlb" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(H * .0085).toFixed(1)}" fill="${c}" style="animation-delay:${(-((k * 37) % 17) / 10).toFixed(1)}s"/>`;
+          }
+        });
+        rope.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${paths}${bulbs}</svg>`;
+        const br = div('dvbr', '🌲🎄🌲');
+        const label = div('dvlabel', '🎄 Joyeux Noël 🎄'), snow = div('nlsnow'), gifts = div('nlgifts', '⛄🎁🎁');
+        stage.append(bg, snow, rope, br, label, gifts);
         slots = ORDER.map(([li, ti]) => ({ li, ti, el: null, p: null }));
         shuffle(photos).slice(0, 6).forEach((p, i) => fill(slots[i], p, i * .35));
       },
