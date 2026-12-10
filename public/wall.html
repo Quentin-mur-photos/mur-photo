@@ -302,6 +302,7 @@ const themes = {
   polaroid() {
     const MAX = 16; let pols = [], z = 10, alive = true;
     function add(p) {
+      pols = pols.filter((o) => { if (o.dataset.id !== p.id) return true; o.style.opacity = 0; setTimeout(() => o.remove(), 700); return false; });
       const W = innerWidth, H = innerHeight, w = Math.min(W * .23, H * .36), h = w * 1.05 + H * .09;
       const el = div('pol'); el.dataset.id = p.id; el.style.width = w + 'px';
       const im = new Image();
@@ -336,17 +337,26 @@ const themes = {
 
   mosaic() {
     let tiles = [], order = [], rows = 0;
-    // moins de photos => moins de tuiles, pour éviter trop de répétitions
-    const tierRows = (n) => (n <= 3 ? 1 : n <= 8 ? 2 : n <= 18 ? 3 : 4);
+    // la grille n'a jamais plus de tuiles que de photos : aucune photo n'est répétée
+    let cols = 1;
+    function gridFor(n) {
+      const asp = innerWidth / innerHeight; let best = [1, 1, 0];
+      for (let r = 1; r <= 4; r++) for (let c = 1; c <= 8; c++) {
+        if (r * c > n) continue;
+        const score = r * c - Math.abs(Math.log((c / r) / asp)) * 1.5;
+        if (score > best[2] || best[2] === 0) best = [r, c, score];
+      }
+      return best;
+    }
     function build() {
-      rows = tierRows(photos.length);
-      const cols = Math.max(2, Math.round(rows * innerWidth / innerHeight));
+      [rows, cols] = gridFor(photos.length);
       stage.innerHTML = ''; tiles = []; order = [];
       const grid = div('grid');
       grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
       for (let i = 0; i < rows * cols; i++) { const t = div('tile'); tiles.push(t); grid.append(t); }
       stage.append(grid); fillEmpty();
     }
+    const sameGrid = (n) => { const g = gridFor(n); return g[0] === rows && g[1] === cols; };
     function setTile(t, p) {
       whenLoaded(p.thumb || p.url, (im) => {
         const old = t.querySelector('img');
@@ -357,21 +367,23 @@ const themes = {
     }
     function fillEmpty() {
       if (!photos.length) return;
-      const seq = shuffle(photos); let i = 0;
-      tiles.forEach((t) => { if (!t.dataset.id) setTile(t, seq[i++ % seq.length]); });
+      const used = new Set(tiles.map((t) => t.dataset.id).filter(Boolean));
+      const seq = shuffle(photos).filter((q) => !used.has(q.id)); let i = 0;
+      tiles.forEach((t) => { if (!t.dataset.id && i < seq.length) setTile(t, seq[i++]); });
     }
     return {
       mount() { build(); },
       show(p) {
-        if (tierRows(photos.length) !== rows) { build(); return; }
+        if (!sameGrid(photos.length)) { build(); return; }
         fillEmpty();
+        if (tiles.some((t) => t.dataset.id === p.id)) return; // déjà à l'écran
         if (!order.length) order = shuffle(tiles.map((_, i) => i));
         let t = tiles[order.shift()];
         if (t.dataset.id === p.id) t = tiles[order.shift() ?? 0];
         setTile(t, p);
       },
       sync(list) {
-        if (tierRows(list.length) !== rows) { build(); return; }
+        if (!sameGrid(list.length)) { build(); return; }
         const ids = new Set(list.map((p) => p.id));
         tiles.forEach((t) => {
           if (t.dataset.id && !ids.has(t.dataset.id)) {
@@ -641,8 +653,15 @@ const themes = {
 
   rain() {
     const N = 7; let items = [], raf = 0, last = 0, T = 0, alive = true, prio = [], spawnT = 0;
+    // une photo qui n'est affichée par aucun autre élément (jamais de doublon à l'écran)
+    const freePhoto = (self) => {
+      const used = new Set(items.filter((i) => i !== self && i.p).map((i) => i.p.id));
+      while (prio.length) { const q = prio.shift(); if (!used.has(q.id) && photos.some((x) => x.id === q.id)) return q; }
+      for (let k = 0; k < photos.length; k++) { const q = nextFromBag(); if (q && !used.has(q.id)) return q; }
+      return null;
+    };
     function place(it, first) {
-      const W = innerWidth, H = innerHeight, p = prio.shift() || nextFromBag(); if (!p) return false;
+      const W = innerWidth, H = innerHeight, p = freePhoto(it); if (!p) { it.p = null; return false; }
       it.p = p; it.img.src = p.url; it.lab.textContent = p.name || '';
       it.x0 = rand(it.w * .1, Math.max(it.w * .1 + 1, W - it.w * 1.1));
       it.y = first ? rand(-H * .2, H * .8) : -it.h - rand(0, H * .3);
@@ -660,11 +679,11 @@ const themes = {
       if (!alive) return; raf = requestAnimationFrame(loop);
       const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; T += dt;
       const H = innerHeight, f = Math.min(2.5, Math.max(.5, 6 / (settings.interval || 6)));
-      if (items.length < N && photos.length && t - spawnT > 900) { spawnT = t; spawn(items.length < 4); }
+      if (items.length < Math.min(N, photos.length) && t - spawnT > 900) { spawnT = t; spawn(items.length < 4); }
       const ids = new Set(photos.map((q) => q.id));
       for (const it of items) {
         it.y += it.vy * f * dt;
-        if (it.y > H + 20 || !ids.has(it.p.id)) { if (!place(it, false)) it.el.style.opacity = 0; }
+        if (!it.p || it.y > H + 20 || !ids.has(it.p.id)) { if (!place(it, false)) { it.el.style.opacity = 0; continue; } }
         const x = it.x0 + Math.sin(T * it.fr + it.ph) * it.amp;
         it.el.style.transform = `translate(${x.toFixed(1)}px,${it.y.toFixed(1)}px) rotate(${(it.r + Math.sin(T * it.fr * 1.3 + it.ph) * 8).toFixed(2)}deg)`;
       }
@@ -672,7 +691,7 @@ const themes = {
     return {
       mount() {
         for (let i = 0; i < 4; i++) { const c = div('cloud', '☁️'); c.style.cssText = `top:${rand(2, 70).toFixed(0)}%;--d:${rand(60, 110).toFixed(0)}s;--dl:${(-rand(0, 100)).toFixed(0)}s`; stage.append(c); }
-        for (let i = 0; i < 5 && photos.length; i++) spawn(true);
+        for (let i = 0; i < Math.min(5, photos.length); i++) spawn(true);
         raf = requestAnimationFrame(loop);
       },
       unmount() { alive = false; cancelAnimationFrame(raf); },
@@ -686,16 +705,27 @@ const themes = {
       sig = photos.map((q) => q.id).join();
       stage.innerHTML = '';
       if (!photos.length) return;
-      const wrap = div('fwrap'), rows = innerHeight > innerWidth ? 3 : 2;
+      const wrap = div('fwrap'), all = shuffle(photos);
+      // au moins 3 photos par bande : peu de photos => moins de bandes
+      const rows = Math.max(1, Math.min(innerHeight > innerWidth ? 3 : 2, Math.floor(all.length / 3)));
+      const GAP = innerHeight * .016, visible = innerWidth * 1.4; // largeur à couvrir (bandes inclinées)
       for (let r = 0; r < rows; r++) {
-        const strip = div('fstrip' + (r % 2 ? ' rev' : '')), track = div('ftrack'), list = shuffle(photos), n = Math.max(8, list.length);
-        for (let i = 0; i < n; i++) {
-          const q = list[i % list.length], f = div('ff'), im = new Image(); im.src = q.url; f.append(im);
+        const list = all.filter((_, i) => i % rows === r), k = list.length;
+        // si la bande est trop courte pour remplir l'écran, on agrandit les vignettes au lieu de répéter les photos
+        // (k-1) vignettes doivent couvrir l'écran, sinon la première réapparaîtrait en bout de bande
+        const still = k < 3; // 1 ou 2 photos seulement : bande fixe, centrée, sans défilement
+        const fw = still ? innerHeight * .36 : Math.max(innerHeight * .36, visible / (k - 1) - GAP);
+        const strip = div('fstrip' + (r % 2 ? ' rev' : '')), track = div('ftrack');
+        list.forEach((q) => {
+          const f = div('ff'), im = new Image(); im.src = q.url; f.append(im); f.style.width = fw + 'px';
           if (q.name) f.append(div('fn', q.name));
           track.append(f);
+        });
+        if (still) { track.style.animation = 'none'; track.style.margin = '0 auto'; }
+        else {
+          Array.from(track.children).forEach((c) => track.append(c.cloneNode(true))); // copie technique pour le défilement en boucle
+          track.style.setProperty('--dur', Math.max(20, k * (fw + GAP) / (innerHeight * .104) * (1 + r * .22)).toFixed(0) + 's');
         }
-        Array.from(track.children).forEach((c) => track.append(c.cloneNode(true)));
-        track.style.setProperty('--dur', (n * 3.6 * (1 + r * .22)).toFixed(0) + 's');
         strip.append(track); wrap.append(strip);
       }
       stage.append(wrap);
@@ -707,8 +737,14 @@ const themes = {
   space() {
     const N = 10, FAR = -3400, NEAR = 650;
     let items = [], raf = 0, last = 0, alive = true, prio = [], spawnT = 0;
+    const freePhoto = (self) => {
+      const used = new Set(items.filter((i) => i !== self && i.p).map((i) => i.p.id));
+      while (prio.length) { const q = prio.shift(); if (!used.has(q.id) && photos.some((x) => x.id === q.id)) return q; }
+      for (let k = 0; k < photos.length; k++) { const q = nextFromBag(); if (q && !used.has(q.id)) return q; }
+      return null;
+    };
     function place(it, fresh) {
-      const W = innerWidth, H = innerHeight, p = prio.shift() || nextFromBag(); if (!p) return false;
+      const W = innerWidth, H = innerHeight, p = freePhoto(it); if (!p) { it.p = null; return false; }
       it.p = p; it.img.src = p.url; it.lab.textContent = p.name || '';
       let x = rand(-1, 1) * W * .46, y = rand(-1, 1) * H * .40;
       if (Math.abs(x) < W * .1 && Math.abs(y) < H * .12) x += (x < 0 ? -1 : 1) * W * .22;
@@ -726,11 +762,11 @@ const themes = {
       if (!alive) return; raf = requestAnimationFrame(loop);
       const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
       const v = Math.min(700, Math.max(150, 2000 / (settings.interval || 6)));
-      if (items.length < N && photos.length && t - spawnT > 600) { spawnT = t; spawn(false); }
+      if (items.length < Math.min(N, photos.length) && t - spawnT > 600) { spawnT = t; spawn(false); }
       const ids = new Set(photos.map((q) => q.id));
       for (const it of items) {
         it.z += v * dt; it.r += it.vr * dt;
-        if (it.z > NEAR + 120 || !ids.has(it.p.id)) place(it, false);
+        if (!it.p || it.z > NEAR + 120 || !ids.has(it.p.id)) { if (!place(it, false)) { it.el.style.opacity = 0; continue; } }
         const o = Math.max(0, Math.min(1, (it.z - FAR) / 800, (NEAR - it.z) / 300));
         it.el.style.opacity = o.toFixed(2);
         it.el.style.zIndex = Math.round(it.z + 4000);
@@ -742,7 +778,7 @@ const themes = {
         const st = div('stars'), sh = [];
         for (let i = 0; i < 140; i++) sh.push(`${rand(0, 100).toFixed(1)}vw ${rand(0, 100).toFixed(1)}vh 0 ${Math.random() < .2 ? 1 : 0}px rgba(255,255,255,${rand(.35, 1).toFixed(2)})`);
         st.style.boxShadow = sh.join(','); stage.append(st);
-        for (let i = 0; i < 7 && photos.length; i++) spawn(true);
+        for (let i = 0; i < Math.min(7, photos.length); i++) spawn(true);
         raf = requestAnimationFrame(loop);
       },
       unmount() { alive = false; cancelAnimationFrame(raf); },
