@@ -7,6 +7,7 @@ Les invités scannent un QR code, envoient leurs photos depuis leur téléphone,
 1. Copier ce dossier `mur-photo` n'importe où sur le PC Windows.
 2. Fournir Node.js, au choix :
    - **Sans installation (portable)** : sur https://nodejs.org/en/download choisir *Windows Binary (.zip)*, ouvrir le zip et copier **`node.exe`** dans le dossier `mur-photo`, à côté de `start.bat`. Cela marche aussi depuis une clé USB.
+   - **Automatique** : si Node.js est introuvable, `start.bat` télécharge tout seul `node.exe` (environ 30 Mo, avec vérification) à côté du logiciel. Il suffit que le PC ait internet la première fois.
    - **Ou installer** Node.js (version LTS) avec l'installateur.
 
 ## Lancer
@@ -61,6 +62,29 @@ Chaque photo n'apparaît qu'une seule fois. Quand une nouvelle photo est validé
 Dans l'administration, l'interrupteur **🎥 Autoriser les vidéos** ajoute un bouton « 🎥 Vidéo » sur la page des invités (désactivé par défaut). L'invité filme avec son téléphone ou choisit une vidéo existante ; au-delà de 10 secondes ou de 60 Mo, elle est refusée. Quand le site est en HTTPS (mode Internet), il peut aussi filmer directement dans la page avec un compte à rebours qui s'arrête à 10 s.
 
 Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît d'abord en grand et se lance toute seule, puis elle est rejouée en grand à chaque tour de rotation ; dans les thèmes, elle s'affiche comme une image fixe. **🔊 Son des vidéos** coupe ou active le son (le navigateur peut le bloquer tant que tu n'as pas cliqué une fois sur le mur : double-clic pour le plein écran suffit). Si le navigateur du PC ne sait pas lire une vidéo (certaines vidéos iPhone en HEVC), l'image fixe est affichée à la place. L'export ZIP contient les vidéos.
+
+## Fiabilité le jour J
+- **Redémarrage automatique** : si le serveur plante, `start.bat` le relance au bout de 3 secondes (le mode Internet surveille aussi le tunnel et le relance).
+- **Pas de mise en veille** : tant que le logiciel tourne, Windows ne met plus l'écran ni le PC en veille (option désactivable dans l'administration).
+- **Sauvegarde** : dans l'administration, indique un dossier (clé USB, autre disque) : chaque photo, vidéo et l'état du mur y sont copiés au fur et à mesure.
+- **Code PIN** : tant qu'il vaut `1234`, l'administration est refusée depuis un téléphone ou en mode Internet. Après 6 erreurs de PIN, l'accès est bloqué 10 minutes.
+- **Raccourcis** : `creer-raccourcis.bat` ajoute « Mur photo » et « Mur photo (Internet) » sur le Bureau.
+
+## QR code et accès des invités
+- **Page à imprimer** : `http://localhost:3000/qr` (bouton dans l'administration) affiche un grand QR code prêt à imprimer.
+- **Code de l'événement** (facultatif) : il est ajouté dans le QR code, les invités n'ont rien à saisir, mais quelqu'un qui n'a que l'adresse du site ne peut pas envoyer de photo.
+- **Adresse fixe** (facultatif, mode Internet) : avec un compte Cloudflare gratuit et un nom de domaine, crée un tunnel nommé, puis place son jeton dans `tunnel-token.txt` et son adresse (`https://photos.mondomaine.fr`) dans `tunnel-url.txt`, à côté de `start-internet.bat`. Le QR code ne change alors plus.
+- **Limite par personne** : nombre maximum de photos par invité (0 = illimité).
+
+## Pour les invités
+- **Galerie et réactions** : les invités voient les photos du mur et envoient des réactions (❤️ 😂 😮 👏 🔥) qui s'affichent en flottant sur le mur.
+- **Messages** : les invités écrivent un petit mot qui s'affiche en bulle sur le mur (avec modération si elle est activée).
+- **Album après la fête** : active « Album téléchargeable » : une page `/album` permet de télécharger chaque photo ou tout en ZIP. Mets son QR code sur le mur ou envoie le lien.
+
+## Ambiance
+- **Musique de fond** : ajoute des morceaux (MP3, OGG, WAV, M4A) dans l'administration. Le navigateur du mur demande parfois un clic avant de lancer le son : un double-clic pour le plein écran suffit. La musique baisse pendant les vidéos avec son.
+- **Changement de thème automatique** : choisis les thèmes et la durée (de 1 à 60 minutes).
+- Les photos sont maintenant envoyées avec une **miniature** : le mur et l'administration restent fluides avec beaucoup de photos.
 
 ## Quand une photo est validée
 

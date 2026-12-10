@@ -31,6 +31,16 @@
   #hint { position: fixed; left: 1.5vw; bottom: 1.5vh; z-index: 70; font-size: 1.6vh; opacity: .75; background: rgba(0,0,0,.45);
     padding: .6vh 1.2vh; border-radius: 1vh; transition: opacity 1.5s; }
   #hint.gone { opacity: 0; }
+  .fl { position: fixed; bottom: -8vh; z-index: 75; font-size: 7vh; pointer-events: none; animation: flup 4s ease-out forwards; filter: drop-shadow(0 .5vh .6vh rgba(0,0,0,.35)); }
+  @keyframes flup { 0% { transform: translateY(0) scale(.5); opacity: 0; } 12% { opacity: 1; transform: translateY(-8vh) scale(1.1); }
+    100% { transform: translateY(-95vh) translateX(var(--fx, 0)) scale(.9); opacity: 0; } }
+  #msgb { position: fixed; left: 3vw; bottom: 9vh; z-index: 72; max-width: 44vw; background: #fff; color: #241b3a; padding: 2.2vh 2.4vw; border-radius: 3vh 3vh 3vh .6vh;
+    box-shadow: 0 2vh 6vh rgba(0,0,0,.45); font-size: 3.6vh; font-weight: 700; line-height: 1.25; display: none; }
+  #msgb small { display: block; color: #7b4bff; font-size: 2.2vh; margin-bottom: .6vh; }
+  #msgb.on { display: block; animation: msgin .7s cubic-bezier(.2,1.2,.3,1); } #msgb.off { animation: msgout .5s ease-in forwards; }
+  @keyframes msgin { from { transform: translateY(8vh) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes msgout { to { transform: translateY(4vh) scale(.8); opacity: 0; } }
+  #musichint { position: fixed; right: 2vw; top: 2vh; z-index: 85; background: rgba(0,0,0,.6); color: #fff; padding: 1vh 1.4vw; border-radius: 3vh; font-size: 2vh; cursor: pointer; display: none; }
 
   /* ---------- Thème : diaporama ---------- */
   .t-slideshow { background: #000; }
@@ -243,6 +253,7 @@
 
 <div id="hero"><div class="badge" id="herobadge"></div><div class="card"><img id="heroimg" alt=""><video id="herovid" playsinline preload="auto"></video><div class="who" id="herowho"></div></div></div>
 <canvas id="confetti"></canvas>
+<div id="msgb"></div><div id="musichint">🔈 Clique ici pour activer la musique</div>
 <div id="hint">Double-clic : plein écran &nbsp;·&nbsp; Espace : photo suivante</div>
 
 <script src="/qr.js"></script>
@@ -255,7 +266,7 @@ const div = (cls, text) => { const d = document.createElement('div'); if (cls) d
 const whenLoaded = (url, cb) => { const im = new Image(); im.onload = im.onerror = () => cb(im); im.src = url; };
 
 const stage = $('stage');
-let photos = [], settings = {}, cur = null, curName = '', bag = [], heroQ = [], heroBusy = false, timer = null;
+let lastSetTheme = '', photos = [], settings = {}, cur = null, curName = '', bag = [], heroQ = [], heroBusy = false, timer = null;
 
 /* ================= Thèmes ================= */
 const themes = {
@@ -337,7 +348,7 @@ const themes = {
       stage.append(grid); fillEmpty();
     }
     function setTile(t, p) {
-      whenLoaded(p.url, (im) => {
+      whenLoaded(p.thumb || p.url, (im) => {
         const old = t.querySelector('img');
         t.append(im); t.dataset.id = p.id;
         if (old) setTimeout(() => old.remove(), 950);
@@ -581,7 +592,7 @@ const themes = {
     function makeTile(p) {
       const el = div('pp'), inn = document.createElement('i');
       el.style.width = el.style.height = B() + 'px'; el.style.opacity = 0;
-      inn.style.backgroundImage = `url("${p.url}")`; el.append(inn); wrap.append(el);
+      inn.style.backgroundImage = `url("${p.thumb || p.url}")`; el.append(inn); wrap.append(el);
       const t = { el, in: inn, id: p.id }; tiles.set(p.id, t); scatterOne(t, 0);
       return t;
     }
@@ -623,6 +634,7 @@ const themes = {
         if (!wrap) { build(); return; }
         if (ensure(list)) { clearTimeout(rt); rt = setTimeout(regroup, 1200); }
       },
+      react(id) { const t = tiles.get(id); if (t) pop(t); },
       unmount() { alive = false; clearTimeout(tm); clearTimeout(rt); },
     };
   },
@@ -814,8 +826,9 @@ async function load() {
     settings = d.settings; photos = d.photos;
     applySettings();
     document.body.classList.toggle('empty', photos.length === 0);
-    if (!cur || settings.theme !== curName) switchTheme(settings.theme);
+    if (!cur || settings.theme !== lastSetTheme) { lastSetTheme = settings.theme; switchTheme(settings.theme); }
     else if (cur.sync) cur.sync(photos);
+    syncAuto(); syncMusic();
   } catch (_) { /* on réessaiera */ }
 }
 
@@ -823,7 +836,7 @@ async function loadInfo() {
   try {
     const d = await (await fetch('/api/info', { cache: 'no-store' })).json();
     $('qrurl').textContent = d.url.replace(/^https?:\/\//, '');
-    QR.drawQR($('qrcanvas'), d.url, 520);
+    QR.drawQR($('qrcanvas'), d.guestUrl || d.url, 520);
   } catch (e) { console.warn('QR code :', e.message); }
 }
 
@@ -895,12 +908,13 @@ function runHero() {
     if (isVid) {
       const vd = $('herovid'); T = Math.max(T, Math.min(14, dur || 10) * 1000 + 1800);
       vd.muted = st.videoSound === false; vd.currentTime = 0;
+      if (!vd.muted) { mus.duck = true; mus.el.volume = musVol(); }
       const pr = vd.play(); if (pr) pr.catch(() => { vd.muted = true; vd.play().catch(() => {}); }); // le navigateur peut refuser le son tant qu'on n'a pas cliqué
     }
     setTimeout(() => h.classList.add('bye'), T - 600);
     setTimeout(() => {
       h.className = '';
-      if (isVid) { const vd = $('herovid'); vd.pause(); vd.removeAttribute('src'); vd.load(); }
+      if (isVid) { const vd = $('herovid'); vd.pause(); vd.removeAttribute('src'); vd.load(); mus.duck = false; mus.el.volume = musVol(); }
       if (cur && !p.preview && !p.replay) cur.show(p, true);
       setTimeout(runHero, 800);
     }, T);
@@ -980,10 +994,77 @@ function burst(effect) {
   })();
 }
 
+
+/* ---- Changement automatique de thème ---- */
+let autoT = 0, autoKey = '';
+function syncAuto() {
+  const key = settings.themeAuto ? `${settings.themeAutoMinutes}|${(settings.themeAutoList || []).join(',')}` : '';
+  if (key === autoKey) return;
+  autoKey = key; clearInterval(autoT);
+  if (!key) return;
+  autoT = setInterval(() => {
+    const l = (settings.themeAutoList || []).filter((t) => themes[t]);
+    if (l.length < 2 || heroBusy) return;
+    switchTheme(l[(l.indexOf(curName) + 1) % l.length]);
+  }, Math.max(1, settings.themeAutoMinutes || 5) * 60000);
+}
+
+/* ---- Réactions des invités ---- */
+let flN = 0;
+function floatEmoji(emoji, id) {
+  if (flN > 30) return; flN++;
+  const e = div('fl', emoji);
+  e.style.left = rand(4, 94) + 'vw'; e.style.setProperty('--fx', rand(-8, 8) + 'vw');
+  document.body.append(e); setTimeout(() => { e.remove(); flN--; }, 4100);
+  if (cur && cur.react && id) cur.react(id);
+}
+
+/* ---- Messages des invités ---- */
+let msgs = [], msgQ = [], msgBusy = false;
+async function loadMsgs() { try { msgs = (await (await fetch('/api/messages', { cache: 'no-store' })).json()).messages || []; } catch (_) {} }
+function showMsg(m) { msgQ.push(m); if (!msgBusy) nextMsg(); }
+function nextMsg() {
+  const m = msgQ.shift();
+  if (!m) { msgBusy = false; return; }
+  msgBusy = true;
+  const b = $('msgb'); b.innerHTML = ''; b.className = '';
+  if (m.name) { const s = document.createElement('small'); s.textContent = '💬 ' + m.name; b.append(s); }
+  b.append(document.createTextNode(m.text)); void b.offsetWidth; b.className = 'on';
+  setTimeout(() => { b.className = 'off'; }, 7000);
+  setTimeout(() => { b.className = ''; nextMsg(); }, 7600);
+}
+setInterval(() => { if (settings.allowMessages && !heroBusy && !msgBusy && msgs.length) showMsg(pick(msgs)); }, 40000);
+
+/* ---- Musique de fond ---- */
+const mus = { el: new Audio(), list: [], i: 0, started: false, duck: false };
+mus.el.preload = 'auto';
+const musVol = () => Math.max(0, Math.min(1, (settings.musicVolume ?? 40) / 100)) * (mus.duck ? .2 : 1);
+function musNext() {
+  if (!mus.list.length) return;
+  mus.el.src = '/music/' + encodeURIComponent(mus.list[mus.i++ % mus.list.length].file);
+  mus.el.volume = musVol();
+  mus.el.play().then(() => { $('musichint').style.display = 'none'; }).catch(() => { $('musichint').style.display = 'block'; });
+}
+mus.el.onended = musNext;
+mus.el.onerror = () => setTimeout(musNext, 1500);
+async function syncMusic() {
+  if (!settings.music) { mus.el.pause(); mus.started = false; $('musichint').style.display = 'none'; return; }
+  mus.el.volume = musVol();
+  if (mus.started) return;
+  try { mus.list = shuffle((await (await fetch('/api/music', { cache: 'no-store' })).json()).files || []); } catch (_) {}
+  if (!mus.list.length) return;
+  mus.started = true; mus.i = 0; musNext();
+}
+function resumeMusic() { if (settings.music && mus.el.paused && mus.list.length) { mus.el.play().then(() => { $('musichint').style.display = 'none'; }).catch(() => {}); } }
+['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, resumeMusic));
+
 /* ---- Temps réel ---- */
 const es = new EventSource('/api/events');
 es.addEventListener('photos', load);
 es.addEventListener('settings', () => { load(); loadInfo(); });
+es.addEventListener('react', (e) => { try { const d = JSON.parse(e.data); floatEmoji(d.emoji, d.id); } catch (_) {} });
+es.addEventListener('msg', (e) => { try { const m = JSON.parse(e.data); msgs.push(m); showMsg(m); } catch (_) {} });
+es.addEventListener('messages', loadMsgs);
 es.addEventListener('new', (e) => { try { enqueueHero(JSON.parse(e.data)); } catch (_) {} });
 es.addEventListener('preview', async () => { await load(); if (photos.length) enqueueHero({ ...photos[(Math.random() * photos.length) | 0], preview: true }); });
 setInterval(load, 30000); // filet de sécurité
@@ -999,7 +1080,7 @@ addEventListener('keydown', (e) => {
 });
 setTimeout(() => $('hint').classList.add('gone'), 9000);
 
-load(); loadInfo();
+load(); loadInfo(); loadMsgs();
 </script>
 </body>
 </html>

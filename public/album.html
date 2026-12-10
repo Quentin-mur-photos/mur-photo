@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Album photo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: linear-gradient(160deg,#ff6b9d,#7b4bff) fixed; min-height: 100vh; color: #fff; }
+  .page { max-width: 980px; margin: 0 auto; padding: 22px 14px 50px; }
+  h1 { text-align: center; margin: 8px 0 4px; font-size: 1.7rem; } .sub { text-align: center; opacity: .9; margin-bottom: 16px; }
+  .zip { display: block; width: fit-content; margin: 0 auto 20px; background: #fff; color: #7b4bff; font-weight: 800; padding: 14px 26px; border-radius: 14px; text-decoration: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .it { position: relative; background: #fff; border-radius: 12px; overflow: hidden; color: #241b3a; }
+  .it img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .it a { display: block; text-align: center; padding: 8px 4px; font-size: .85rem; font-weight: 700; color: #7b4bff; text-decoration: none; }
+  .it .nm { padding: 6px 8px 0; font-size: .8rem; color: #6b6483; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vb { position: absolute; top: 6px; left: 6px; background: rgba(0,0,0,.65); color: #fff; border-radius: 8px; padding: 2px 7px; font-size: .75rem; font-weight: 700; }
+  .msg { text-align: center; background: rgba(255,255,255,.18); border-radius: 14px; padding: 22px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 id="t">📥 Album photo</h1>
+  <div class="sub" id="s"></div>
+  <div id="box"></div>
+</div>
+<script>
+const code = new URLSearchParams(location.search).get('c') || '';
+const q = code ? '?c=' + encodeURIComponent(code) : '';
+(async () => {
+  const box = document.getElementById('box');
+  const r = await fetch('/api/album' + q, { cache: 'no-store' }); const d = await r.json();
+  if (!r.ok) { box.innerHTML = '<div class="msg"></div>'; box.firstChild.textContent = d.error || 'Album indisponible.'; return; }
+  document.getElementById('t').textContent = '📥 ' + (d.title || 'Album photo');
+  document.getElementById('s').textContent = d.photos.length + ' photo' + (d.photos.length > 1 ? 's' : '') + ' – touche « Enregistrer » sous une image pour la garder';
+  document.title = 'Album – ' + (d.title || '');
+  const z = document.createElement('a'); z.className = 'zip'; z.href = '/api/album.zip' + q; z.textContent = '⬇ Tout télécharger (ZIP)'; box.append(z);
+  const g = document.createElement('div'); g.className = 'grid';
+  d.photos.slice().reverse().forEach((p) => {
+    const c = document.createElement('div'); c.className = 'it';
+    const im = document.createElement('img'); im.loading = 'lazy'; im.src = p.thumb || p.url; c.append(im);
+    if (p.video) { const v = document.createElement('div'); v.className = 'vb'; v.textContent = '▶ Vidéo'; c.append(v); }
+    if (p.name) { const n = document.createElement('div'); n.className = 'nm'; n.textContent = p.name; c.append(n); }
+    const a = document.createElement('a'); a.href = p.video || p.url; a.download = ''; a.textContent = '⬇ Enregistrer'; c.append(a);
+    g.append(c);
+  });
+  box.append(g);
+})();
+</script>
+</body>
+</html>

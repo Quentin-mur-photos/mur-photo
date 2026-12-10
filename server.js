@@ -9,9 +9,10 @@ const crypto = require('crypto');
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
-const DATA = path.join(ROOT, 'data');
+const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const PHOTOS = path.join(DATA, 'photos');
 const TPL = path.join(DATA, 'templates');
+const MUSIC = path.join(DATA, 'music');
 const STATE_FILE = path.join(DATA, 'state.json');
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const MAX_VIDEO = 60 * 1024 * 1024;
@@ -19,7 +20,11 @@ const VIDEO_MAX_S = 10;
 
 fs.mkdirSync(PHOTOS, { recursive: true });
 fs.mkdirSync(TPL, { recursive: true });
+fs.mkdirSync(MUSIC, { recursive: true });
 
+const THEMES = ['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic', 'potpourri'];
+const REACTIONS = ['❤️', '😂', '😮', '👏', '🔥'];
+const DEFAULT_PIN = '1234';
 const DEFAULTS = {
   title: 'Joyeux anniversaire !',
   subtitle: 'Scanne le QR code et envoie tes photos',
@@ -40,26 +45,57 @@ const DEFAULTS = {
   heroBadgeText: '📸 Nouvelle photo de {prenom} !',
   stickers: '🕶️🥳😎🎈🌟🦄🤡🎉🍕🐣💖🔥🎸🍋🍾',
   hats: '👑🎩🎓🪩🎀',
-  pin: '1234',
+  pin: DEFAULT_PIN,
   publicUrl: '',
+  eventCode: '',
+  maxPerGuest: 0,
+  allowReactions: true,
+  allowMessages: false,
+  galleryOpen: false,
+  music: false,
+  musicVolume: 40,
+  themeAuto: false,
+  themeAutoMinutes: 5,
+  themeAutoList: ['polaroid', 'slideshow', 'mosaic', 'party', 'dolce', 'potpourri'],
+  backupDir: '',
+  keepAwake: true,
 };
 
-let state = { settings: { ...DEFAULTS }, photos: [], templates: [] };
+let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [] };
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   state.settings = { ...DEFAULTS, ...(saved.settings || {}) };
   state.photos = Array.isArray(saved.photos) ? saved.photos : [];
   state.templates = Array.isArray(saved.templates) ? saved.templates : [];
+  state.messages = Array.isArray(saved.messages) ? saved.messages : [];
 } catch (_) { /* premier lancement */ }
 
 // Une adresse de tunnel d'une session précédente n'est plus valable
 if (/trycloudflare\.com/.test(state.settings.publicUrl || '')) state.settings.publicUrl = '';
 
+// Copie de secours (clé USB, autre disque…) : chaque photo et l'état sont recopiés au fil de l'eau
+let backupStatus = { ok: null, last: 0, err: '' };
+function backupCopy(file, sub) {
+  const dir = String(state.settings.backupDir || '').trim();
+  if (!dir) return;
+  try {
+    const d = path.join(dir, sub);
+    fs.mkdirSync(d, { recursive: true });
+    fs.copyFile(file, path.join(d, path.basename(file)), (e) => { backupStatus = { ok: !e, last: Date.now(), err: e ? e.message : '' }; });
+  } catch (e) { backupStatus = { ok: false, last: Date.now(), err: e.message }; }
+}
+function backupAll() {
+  for (const [dir, sub] of [[PHOTOS, 'photos'], [TPL, 'templates'], [MUSIC, 'music']]) {
+    try { for (const f of fs.readdirSync(dir)) backupCopy(path.join(dir, f), sub); } catch (_) {}
+  }
+  backupCopy(STATE_FILE, '');
+}
+
 let saveTimer = null;
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), () => {});
+    fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), () => backupCopy(STATE_FILE, ''));
   }, 200);
 }
 
@@ -120,10 +156,37 @@ function isLocal(req) {
   return a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 }
 
+const fails = new Map();
 function isAdmin(req, url) {
   if (isLocal(req)) return true;
-  const pin = req.headers['x-pin'] || url.searchParams.get('pin') || '';
-  return String(pin) === String(state.settings.pin);
+  const ip = clientIp(req), f = fails.get(ip);
+  if (f && f.until > Date.now()) { req._why = 'locked'; return false; }
+  const pin = String(req.headers['x-pin'] || url.searchParams.get('pin') || '');
+  if (pin && pin === String(state.settings.pin)) {
+    if (pin === DEFAULT_PIN) { req._why = 'default'; return false; } // le code d'origine ne suffit pas à distance
+    fails.delete(ip); return true;
+  }
+  if (pin) { const n = ((f && f.n) || 0) + 1; fails.set(ip, n >= 6 ? { n: 0, until: Date.now() + 600000 } : { n, until: 0 }); req._why = 'bad'; }
+  else req._why = 'none';
+  return false;
+}
+function deny(req, res) {
+  const msgs = { locked: 'Trop d\'essais. Réessaie dans 10 minutes.', default: 'Pour te connecter à distance, change d\'abord le code PIN depuis l\'ordinateur.', bad: 'Code incorrect.' };
+  return json(res, { error: msgs[req._why] || 'PIN requis', why: req._why || 'none' }, 401);
+}
+
+// Code de l'événement : le QR code le contient, l'invité n'a rien à saisir
+function guestOk(req, url) {
+  const code = String(state.settings.eventCode || '').trim().toLowerCase();
+  if (!code) return true;
+  let given = String(req.headers['x-code'] || url.searchParams.get('c') || '');
+  try { given = decodeURIComponent(given); } catch (_) {}
+  return given.trim().toLowerCase() === code;
+}
+const badCode = (res) => json(res, { error: 'Code de l\'événement incorrect.', code: true }, 403);
+function guestId(req) {
+  const g = String(req.headers['x-guest'] || '');
+  return /^[0-9a-z]{6,40}$/i.test(g) ? g : 'ip:' + clientIp(req);
 }
 
 function lanAddresses() {
@@ -142,6 +205,11 @@ function appVersion() {
   try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version || ''; } catch (_) { return ''; }
 }
 
+function guestUrl() {
+  const code = String(state.settings.eventCode || '').trim();
+  return baseUrl() + (code ? '/?c=' + encodeURIComponent(code) : '');
+}
+
 function baseUrl() {
   const custom = (state.settings.publicUrl || '').trim();
   if (custom) return custom.replace(/\/+$/, '');
@@ -150,7 +218,21 @@ function baseUrl() {
 }
 
 function publicPhoto(p) {
-  return { id: p.id, url: `/photos/${p.file}`, video: p.video ? `/photos/${p.video}` : undefined, name: state.settings.showNames ? p.name : '', caption: p.caption, ts: p.ts };
+  return { id: p.id, url: `/photos/${p.file}`, thumb: p.thumb ? `/photos/${p.thumb}` : undefined, video: p.video ? `/photos/${p.video}` : undefined, name: state.settings.showNames ? p.name : '', caption: p.caption, ts: p.ts, reacts: p.reacts };
+}
+const publicMessage = (m) => ({ id: m.id, name: state.settings.showNames ? m.name : '', text: m.text });
+function musicFiles() {
+  try { return fs.readdirSync(MUSIC).filter((f) => /\.(mp3|ogg|wav|m4a|aac)$/i.test(f)).sort(); } catch (_) { return []; }
+}
+function removePhotoFiles(photo) {
+  for (const f of [photo.file, photo.thumb, photo.video]) if (f) fs.unlink(path.join(PHOTOS, f), () => {});
+}
+// Fenêtre glissante par clé (adresse, action…)
+const buckets = new Map();
+function limit(key, max, winMs) {
+  const now = Date.now(), arr = (buckets.get(key) || []).filter((t) => now - t < winMs);
+  arr.push(now); buckets.set(key, arr);
+  return arr.length > max;
 }
 
 function publicTemplate(t) {
@@ -241,14 +323,7 @@ function cleanText(s, max) {
 }
 
 // Anti-abus simple : 40 envois / 10 min / adresse
-const hits = new Map();
-function rateLimited(ip) {
-  const now = Date.now();
-  const arr = (hits.get(ip) || []).filter((t) => now - t < 600000);
-  arr.push(now);
-  hits.set(ip, arr);
-  return arr.length > 40;
-}
+const rateLimited = (ip) => limit('u' + ip, 40, 600000);
 
 // ---------- Export ZIP (sans compression, sans dépendance) ----------
 const CRC_TABLE = (() => {
@@ -301,9 +376,19 @@ function applySettings(input) {
   const bool = (k) => { if (typeof input[k] === 'boolean') s[k] = input[k]; };
   str('title', 80); str('subtitle', 120); str('publicUrl', 200);
   if (typeof input.pin === 'string' && /^[0-9A-Za-z]{3,12}$/.test(input.pin)) s.pin = input.pin;
-  if (['slideshow', 'polaroid', 'mosaic', 'party', 'dolce', 'bounce', 'rain', 'film', 'space', 'comic', 'potpourri'].includes(input.theme)) s.theme = input.theme;
+  if (THEMES.includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
   bool('moderation'); bool('showQR'); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound');
+  bool('allowReactions'); bool('allowMessages'); bool('galleryOpen'); bool('music'); bool('themeAuto'); bool('keepAwake');
+  if (typeof input.eventCode === 'string') s.eventCode = input.eventCode.replace(/[^0-9A-Za-zÀ-ÿ_-]/g, '').slice(0, 20);
+  if (Number.isFinite(input.maxPerGuest)) s.maxPerGuest = Math.min(50, Math.max(0, Math.round(input.maxPerGuest)));
+  if (Number.isFinite(input.musicVolume)) s.musicVolume = Math.min(100, Math.max(0, Math.round(input.musicVolume)));
+  if (Number.isFinite(input.themeAutoMinutes)) s.themeAutoMinutes = Math.min(60, Math.max(1, Math.round(input.themeAutoMinutes)));
+  if (Array.isArray(input.themeAutoList)) { const ok = input.themeAutoList.filter((x) => THEMES.includes(x)); s.themeAutoList = ok.length ? ok : ['polaroid']; }
+  if (typeof input.backupDir === 'string') {
+    const before = s.backupDir; s.backupDir = input.backupDir.trim().slice(0, 240);
+    if (s.backupDir && s.backupDir !== before) { try { fs.mkdirSync(s.backupDir, { recursive: true }); backupAll(); } catch (e) { backupStatus = { ok: false, last: Date.now(), err: e.message }; } }
+  }
   const ENTRIES = ['pop', 'spin', 'drop', 'flip', 'zoom', 'slide', 'rise', 'swing', 'blur', 'roll', 'jelly', 'tv'];
   const oneOf = (k, list) => { if (list.includes(input[k])) s[k] = input[k]; };
   const emo = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].replace(/[\u0000-\u001f<>"'&\\]/g, '').trim().slice(0, max); };
@@ -331,6 +416,34 @@ const server = http.createServer(async (req, res) => {
       if (p === '/') return sendFile(res, path.join(PUB, 'upload.html'));
       if (p === '/wall') return sendFile(res, path.join(PUB, 'wall.html'));
       if (p === '/admin') return sendFile(res, path.join(PUB, 'admin.html'));
+      if (p === '/qr') return sendFile(res, path.join(PUB, 'qr.html'));
+      if (p === '/album') return sendFile(res, path.join(PUB, 'album.html'));
+
+      if (p.startsWith('/music/')) return sendRanged(req, res, path.join(MUSIC, path.basename(p)));
+      if (p === '/api/music') return json(res, { files: musicFiles().map((f) => ({ file: f, name: f.replace(/^[0-9a-f]+-/, '').replace(/\.[^.]+$/, '') })) });
+      if (p === '/api/messages') return json(res, { messages: state.messages.filter((m) => m.status === 'approved').slice(-100).map(publicMessage) });
+      if (p === '/api/config') {
+        const st = state.settings;
+        return json(res, { title: st.title, requiresCode: !!String(st.eventCode || '').trim(), allowVideo: !!st.allowVideo, allowReactions: !!st.allowReactions, allowMessages: !!st.allowMessages, galleryOpen: !!st.galleryOpen, maxPerGuest: st.maxPerGuest || 0 });
+      }
+      if (p === '/api/gallery') {
+        if (!state.settings.allowReactions) return json(res, { error: 'Galerie fermée.' }, 403);
+        if (!guestOk(req, url)) return badCode(res);
+        const list = state.photos.filter((x) => x.status === 'approved').sort((a, b) => b.ts - a.ts).slice(0, 300).map(publicPhoto);
+        return json(res, { photos: list, reactions: REACTIONS });
+      }
+      if (p === '/api/album' || p === '/api/album.zip') {
+        if (!state.settings.galleryOpen) return json(res, { error: 'L\'album n\'est pas encore ouvert.' }, 403);
+        if (!guestOk(req, url)) return badCode(res);
+        const list = state.photos.filter((x) => x.status === 'approved').sort((a, b) => a.ts - b.ts);
+        if (p === '/api/album') return json(res, { title: state.settings.title, photos: list.map(publicPhoto) });
+        const files = list.flatMap((x, i) => {
+          try { const f = x.video || x.file; return [{ name: `${String(i + 1).padStart(3, '0')}_${(x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite'}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }]; } catch (_) { return []; }
+        });
+        const zip = makeZip(files);
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="album.zip"', 'Content-Length': zip.length });
+        return res.end(zip);
+      }
 
       if (p.startsWith('/photos/')) {
         const file = path.basename(p);
@@ -343,14 +456,14 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/templates') return json(res, { templates: state.templates.filter((t) => t.slots.length && t.w).map(publicTemplate) });
       if (p === '/api/admin/templates') {
-        if (!isAdmin(req, url)) return json(res, { error: 'PIN requis' }, 401);
+        if (!isAdmin(req, url)) return deny(req, res);
         return json(res, { templates: state.templates.map(publicTemplate) });
       }
 
       if (p === '/api/photos') return json(res, { settings: publicSettings(), photos: approvedPhotos() });
 
       if (p === '/api/info') {
-        return json(res, { url: baseUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) });
+        return json(res, { url: baseUrl(), guestUrl: guestUrl(), albumUrl: baseUrl() + '/album' + (state.settings.eventCode ? '?c=' + encodeURIComponent(state.settings.eventCode) : ''), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) });
       }
 
       if (p === '/api/events') {
@@ -362,14 +475,14 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (p === '/api/admin/photos') {
-        if (!isAdmin(req, url)) return json(res, { error: 'PIN requis' }, 401);
+        if (!isAdmin(req, url)) return deny(req, res);
         const all = state.photos.slice().sort((a, b) => b.ts - a.ts)
-          .map((x) => ({ id: x.id, url: `/photos/${x.file}`, video: x.video ? `/photos/${x.video}` : undefined, name: x.name, caption: x.caption, ts: x.ts, status: x.status }));
-        return json(res, { settings: state.settings, photos: all, info: { version: appVersion(), url: baseUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
+          .map((x) => ({ id: x.id, url: `/photos/${x.file}`, thumb: x.thumb ? `/photos/${x.thumb}` : undefined, video: x.video ? `/photos/${x.video}` : undefined, name: x.name, caption: x.caption, ts: x.ts, status: x.status, reacts: x.reacts }));
+        return json(res, { settings: state.settings, photos: all, messages: state.messages.slice().sort((a, b) => b.ts - a.ts), backup: backupStatus, info: { version: appVersion(), url: baseUrl(), guestUrl: guestUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
       }
 
       if (p === '/api/admin/export') {
-        if (!isAdmin(req, url)) return json(res, { error: 'PIN requis' }, 401);
+        if (!isAdmin(req, url)) return deny(req, res);
         const files = state.photos.slice().sort((a, b) => a.ts - b.ts).flatMap((x, i) => {
           try {
             const safe = (x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite';
@@ -389,8 +502,58 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (m === 'POST') {
+      // Contrôles communs aux envois des invités (code, fréquence, limite par personne)
+      const blocked = () => {
+        if (!guestOk(req, url)) { badCode(res); return true; }
+        if (rateLimited(clientIp(req))) { json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429); return true; }
+        const max = state.settings.maxPerGuest || 0;
+        if (max > 0) {
+          const g = guestId(req);
+          if (state.photos.filter((x) => x.guest === g && x.status !== 'rejected').length >= max) {
+            json(res, { error: `Limite atteinte : ${max} envoi${max > 1 ? 's' : ''} par personne.` }, 429); return true;
+          }
+        }
+        return false;
+      };
+      const addPhoto = (extra) => {
+        const photo = Object.assign({
+          ts: Date.now(), name: cleanText(req.headers['x-name'], 30), caption: cleanText(req.headers['x-caption'], 100),
+          guest: guestId(req), status: state.settings.moderation ? 'pending' : 'approved',
+        }, extra);
+        state.photos.push(photo); save(); broadcast('photos');
+        if (photo.status === 'approved') broadcast('new', publicPhoto(photo));
+        for (const f of [photo.file, photo.thumb, photo.video]) if (f) backupCopy(path.join(PHOTOS, f), 'photos');
+        return photo;
+      };
+
+      if (p === '/api/react') {
+        if (!state.settings.allowReactions) return json(res, { error: 'Réactions désactivées.' }, 403);
+        if (!guestOk(req, url)) return badCode(res);
+        if (limit('r' + clientIp(req), 120, 60000)) return json(res, { error: 'Doucement !' }, 429);
+        const b = JSON.parse((await readBody(req, 2000)).toString() || '{}');
+        const ph = state.photos.find((x) => x.id === b.id && x.status === 'approved');
+        if (!ph || !REACTIONS.includes(b.emoji)) return json(res, { error: 'Introuvable' }, 404);
+        ph.reacts = ph.reacts || {}; ph.reacts[b.emoji] = (ph.reacts[b.emoji] || 0) + 1; save();
+        broadcast('react', { id: ph.id, emoji: b.emoji });
+        return json(res, { ok: true, reacts: ph.reacts });
+      }
+
+      if (p === '/api/message') {
+        if (!state.settings.allowMessages) return json(res, { error: 'Les messages sont désactivés.' }, 403);
+        if (!guestOk(req, url)) return badCode(res);
+        if (limit('m' + clientIp(req), 10, 600000)) return json(res, { error: 'Trop de messages, patiente un peu.' }, 429);
+        const b = JSON.parse((await readBody(req, 4000)).toString() || '{}');
+        const text = cleanText(encodeURIComponent(String(b.text || '')), 140);
+        if (!text) return json(res, { error: 'Message vide.' }, 400);
+        const msg = { id: crypto.randomBytes(5).toString('hex'), ts: Date.now(), name: cleanText(encodeURIComponent(String(b.name || '')), 30), text, status: state.settings.moderation ? 'pending' : 'approved' };
+        state.messages.push(msg); save(); broadcast('messages');
+        if (msg.status === 'approved') broadcast('msg', publicMessage(msg));
+        return json(res, { ok: true, status: msg.status });
+      }
+
       if (p === '/api/upload-poster') {
         if (!state.settings.allowVideo) return json(res, { error: 'Les vidéos sont désactivées.' }, 403);
+        if (!guestOk(req, url)) return badCode(res);
         if (rateLimited(clientIp(req))) return json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429);
         const buf = await readBody(req, 3 * 1024 * 1024);
         const ext = detectType(buf);
@@ -405,7 +568,7 @@ const server = http.createServer(async (req, res) => {
 
       if (p === '/api/upload' && req.headers['x-kind'] === 'video') {
         if (!state.settings.allowVideo) return json(res, { error: 'Les vidéos sont désactivées.' }, 403);
-        if (rateLimited(clientIp(req))) return json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429);
+        if (blocked()) return;
         const poster = posters.get(String(req.headers['x-poster'] || ''));
         const buf = await readBody(req, MAX_VIDEO);
         const ext = detectVideo(buf);
@@ -416,47 +579,35 @@ const server = http.createServer(async (req, res) => {
         const id = crypto.randomBytes(6).toString('hex'), vfile = id + ext;
         fs.writeFileSync(path.join(PHOTOS, vfile), buf);
         posters.delete(String(req.headers['x-poster']));
-        const photo = {
-          id, file: poster.file, video: vfile, ts: Date.now(),
-          name: cleanText(req.headers['x-name'], 30),
-          caption: cleanText(req.headers['x-caption'], 100),
-          status: state.settings.moderation ? 'pending' : 'approved',
-        };
-        state.photos.push(photo);
-        save();
-        broadcast('photos');
-        if (photo.status === 'approved') broadcast('new', publicPhoto(photo));
+        const photo = addPhoto({ id, file: poster.file, video: vfile });
         return json(res, { ok: true, status: photo.status });
       }
 
       if (p === '/api/upload') {
-        if (rateLimited(clientIp(req))) return json(res, { error: 'Trop d\'envois, patiente un peu.' }, 429);
-        const buf = await readBody(req, MAX_UPLOAD);
+        if (blocked()) return;
+        let buf = await readBody(req, MAX_UPLOAD + 400 * 1024);
+        // Le téléphone peut joindre une miniature : [miniature JPEG][photo], longueur dans x-thumb
+        const tl = parseInt(req.headers['x-thumb'] || '0', 10);
+        let thumbBuf = null;
+        if (tl > 0 && tl <= 400 * 1024 && tl < buf.length && detectType(buf.slice(0, tl)) === '.jpg') { thumbBuf = buf.slice(0, tl); buf = buf.slice(tl); }
+        if (buf.length > MAX_UPLOAD) return json(res, { error: 'Fichier trop lourd.' }, 413);
         const ext = detectType(buf);
         if (!ext) return json(res, { error: 'Format non supporté (JPEG, PNG ou WebP).' }, 415);
         const id = crypto.randomBytes(6).toString('hex');
-        const file = id + ext;
-        fs.writeFileSync(path.join(PHOTOS, file), buf);
-        const photo = {
-          id, file, ts: Date.now(),
-          name: cleanText(req.headers['x-name'], 30),
-          caption: cleanText(req.headers['x-caption'], 100),
-          status: state.settings.moderation ? 'pending' : 'approved',
-        };
-        state.photos.push(photo);
-        save();
-        broadcast('photos');
-        if (photo.status === 'approved') broadcast('new', publicPhoto(photo));
+        fs.writeFileSync(path.join(PHOTOS, id + ext), buf);
+        let thumb;
+        if (thumbBuf) { thumb = id + '.t.jpg'; fs.writeFileSync(path.join(PHOTOS, thumb), thumbBuf); }
+        const photo = addPhoto({ id, file: id + ext, thumb });
         return json(res, { ok: true, status: photo.status });
       }
 
       if (p.startsWith('/api/admin/')) {
-        if (!isAdmin(req, url)) return json(res, { error: 'PIN requis' }, 401);
+        if (!isAdmin(req, url)) return deny(req, res);
 
         if (p === '/api/admin/settings') {
           const body = JSON.parse((await readBody(req, 100000)).toString() || '{}');
           applySettings(body);
-          return json(res, { ok: true, settings: state.settings });
+          return json(res, { ok: true, settings: state.settings, backup: backupStatus });
         }
         if (p === '/api/admin/templates') { // ajout d'un cadre (image brute)
           const buf = await readBody(req, 10 * 1024 * 1024);
@@ -482,12 +633,39 @@ const server = http.createServer(async (req, res) => {
           save(); broadcast('templates');
           return json(res, { ok: true, template: state.templates[idx] ? publicTemplate(state.templates[idx]) : null });
         }
+        if (p === '/api/admin/music') { // ajout d'un morceau (fichier brut)
+          const buf = await readBody(req, 30 * 1024 * 1024);
+          const orig = cleanText(req.headers['x-name'], 80), m = /\.(mp3|ogg|wav|m4a|aac)$/i.exec(orig);
+          const head = buf.slice(0, 12).toString('latin1');
+          const okMagic = head.startsWith('ID3') || head.startsWith('OggS') || head.startsWith('RIFF') || head.slice(4, 8) === 'ftyp' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
+          if (!m || !okMagic) return json(res, { error: 'Format non supporté (MP3, OGG, WAV ou M4A).' }, 415);
+          if (musicFiles().length >= 30) return json(res, { error: '30 morceaux maximum.' }, 400);
+          const base = orig.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 40) || 'morceau';
+          const file = `${crypto.randomBytes(3).toString('hex')}-${base}.${m[1].toLowerCase()}`;
+          fs.writeFileSync(path.join(MUSIC, file), buf); backupCopy(path.join(MUSIC, file), 'music'); broadcast('settings');
+          return json(res, { ok: true, file });
+        }
+        const mu = p.match(/^\/api\/admin\/music\/([^/]+)\/delete$/);
+        if (mu) { fs.unlink(path.join(MUSIC, path.basename(mu[1])), () => {}); broadcast('settings'); return json(res, { ok: true }); }
+        const mg = p.match(/^\/api\/admin\/messages\/([0-9a-f]+)\/(approve|reject|delete)$/);
+        if (mg) {
+          const idx = state.messages.findIndex((x) => x.id === mg[1]);
+          if (idx < 0) return json(res, { error: 'Message introuvable' }, 404);
+          const msg = state.messages[idx];
+          if (mg[2] === 'approve') { msg.status = 'approved'; broadcast('msg', publicMessage(msg)); }
+          else if (mg[2] === 'reject') msg.status = 'rejected';
+          else state.messages.splice(idx, 1);
+          save(); broadcast('messages');
+          return json(res, { ok: true });
+        }
         if (p === '/api/admin/preview') { broadcast('preview'); return json(res, { ok: true }); }
 
         if (p === '/api/admin/approve-all') {
           for (const x of state.photos) {
             if (x.status === 'pending') { x.status = 'approved'; broadcast('new', publicPhoto(x)); }
           }
+          for (const x of state.messages) { if (x.status === 'pending') { x.status = 'approved'; broadcast('msg', publicMessage(x)); } }
+          broadcast('messages');
           save(); broadcast('photos');
           return json(res, { ok: true });
         }
@@ -499,8 +677,7 @@ const server = http.createServer(async (req, res) => {
           if (mm[2] === 'approve') { photo.status = 'approved'; broadcast('new', publicPhoto(photo)); }
           else if (mm[2] === 'reject') photo.status = 'rejected';
           else {
-            fs.unlink(path.join(PHOTOS, photo.file), () => {});
-            if (photo.video) fs.unlink(path.join(PHOTOS, photo.video), () => {});
+            removePhotoFiles(photo);
             state.photos.splice(idx, 1);
           }
           save(); broadcast('photos');
@@ -517,6 +694,22 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Une erreur imprévue ne doit jamais arrêter le mur
+process.on('uncaughtException', (e) => console.error('Erreur imprévue :', e));
+process.on('unhandledRejection', (e) => console.error('Promesse rejetée :', e));
+
+// Empêche Windows de mettre l'ordinateur ou l'écran en veille tant que le serveur tourne
+function keepAwake() {
+  if (process.platform !== 'win32' || state.settings.keepAwake === false) return;
+  const ps = "Add-Type -Namespace W -Name K -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);'; " +
+    `while ($true) { [W.K]::SetThreadExecutionState([uint32]2147483651) | Out-Null; Start-Sleep 30; if (-not (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue)) { break } }`;
+  try {
+    const c = require('child_process').spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { stdio: 'ignore', windowsHide: true });
+    c.on('error', () => {}); c.unref();
+    console.log('  Mise en veille bloquée tant que le mur tourne.');
+  } catch (_) {}
+}
+
 // Ping pour garder les connexions SSE ouvertes
 setInterval(() => { for (const c of clients) c.write(': ping\n\n'); }, 25000);
 
@@ -528,4 +721,5 @@ server.listen(PORT, '0.0.0.0', () => {
   const others = lanAddresses();
   if (others.length > 1) console.log(`  Autres adresses possibles : ${others.map((ip) => `http://${ip}:${PORT}`).join('  ')}`);
   console.log('\n  Ctrl+C pour arrêter.\n');
+  keepAwake();
 });

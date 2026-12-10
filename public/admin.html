@@ -74,6 +74,14 @@
   .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .btnrow button { flex:1; min-width:140px; border:0; border-radius:10px; padding:10px; font-weight:700; cursor:pointer; background:#ece8f6; color:var(--ink); }
   .chk { display:flex; gap:8px; align-items:center; font-weight:600; margin-top:12px; font-size:.88rem; }
+  .warnbox { background:#fff4e0; border:2px solid #f0b34a; color:#7a4a00; border-radius:12px; padding:10px 14px; font-weight:600; font-size:.9rem; margin-bottom:14px; }
+  .trk { display:flex; align-items:center; gap:8px; padding:8px 10px; border:2px solid var(--line); border-radius:12px; margin-top:8px; font-size:.9rem; }
+  .trk span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .trk button { border:0; border-radius:8px; padding:6px 10px; background:var(--err); color:#fff; font-weight:700; cursor:pointer; }
+  .msgrow { display:flex; align-items:center; gap:10px; padding:10px; border:2px solid var(--line); border-radius:12px; margin-top:8px; flex-wrap:wrap; }
+  .msgrow .tx { flex:1 1 240px; } .msgrow .tx b { display:block; font-size:.8rem; color:var(--muted); }
+  .msgrow button { border:0; border-radius:8px; padding:8px 12px; color:#fff; font-weight:700; cursor:pointer; }
+  .rc { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.65); color:#fff; border-radius:8px; padding:3px 8px; font-size:.78rem; font-weight:700; pointer-events:none; }
   hr.sep { border:0; border-top:1px solid var(--line); margin:20px 0 4px; }
 </style>
 </head>
@@ -184,6 +192,54 @@
     <div class="grid" id="list"></div>
   </section>
 
+  <section class="card" id="moreCard" style="grid-column:1/-1">
+    <div class="warnbox" id="pinWarn" style="display:none">⚠️ Le code PIN est encore « 1234 ». Change-le dans « Code PIN d'administration » ci-dessus : tant qu'il n'est pas changé, l'administration est refusée depuis un téléphone et en mode Internet.</div>
+
+    <h2>👥 Invités</h2>
+    <div class="row"><span>❤️ Galerie et réactions sur téléphone</span><span class="sw"><input type="checkbox" id="allowReactions"><i></i></span></div>
+    <div class="row"><span>💬 Messages des invités sur le mur</span><span class="sw"><input type="checkbox" id="allowMessages"><i></i></span></div>
+    <div class="row"><span>📥 Album téléchargeable par les invités <small class="hint">(à ouvrir après la fête)</small></span><span class="sw"><input type="checkbox" id="galleryOpen"><i></i></span></div>
+    <label>Code de l'événement <small class="hint">(facultatif : il est dans le QR code, les invités n'ont rien à saisir)</small></label>
+    <input type="text" id="eventCode" maxlength="20" placeholder="Ex : anniv2026">
+    <label>Photos maximum par personne <small class="hint">(0 = illimité)</small></label>
+    <input type="number" id="maxPerGuest" min="0" max="50" step="1">
+    <div class="btnrow">
+      <button onclick="window.open('/qr','_blank')">🖨️ Page QR à imprimer</button>
+      <button onclick="window.open('/album','_blank')">📥 Voir l'album des invités</button>
+    </div>
+
+    <hr class="sep">
+    <h2 style="margin-top:16px">🎵 Musique de fond</h2>
+    <div class="row"><span>Jouer de la musique sur le mur</span><span class="sw"><input type="checkbox" id="music"><i></i></span></div>
+    <label>Volume : <span id="mvv"></span> %</label>
+    <input type="range" id="musicVolume" min="0" max="100" step="5">
+    <div id="trkList"></div>
+    <label class="big soft" for="musicAdd" style="display:block;text-align:center;cursor:pointer">➕ Ajouter des morceaux (MP3, OGG, WAV, M4A)</label>
+    <input type="file" id="musicAdd" accept="audio/*,.mp3,.ogg,.wav,.m4a,.aac" multiple style="display:none">
+    <div class="mini">Le navigateur du mur peut demander un clic avant de lancer le son : un double-clic pour le plein écran suffit.</div>
+
+    <hr class="sep">
+    <h2 style="margin-top:16px">🔁 Changer de thème automatiquement</h2>
+    <div class="row"><span>Faire défiler les thèmes choisis</span><span class="sw"><input type="checkbox" id="themeAuto"><i></i></span></div>
+    <label>Changer toutes les <span id="tav"></span> min</label>
+    <input type="range" id="themeAutoMinutes" min="1" max="30" step="1">
+    <div class="checks" id="autoThemes" style="margin-top:8px"></div>
+
+    <hr class="sep">
+    <h2 style="margin-top:16px">🛡️ Fiabilité et sauvegarde</h2>
+    <div class="row"><span>Empêcher la mise en veille de l'ordinateur <small class="hint">(Windows)</small></span><span class="sw"><input type="checkbox" id="keepAwake"><i></i></span></div>
+    <label>Dossier de sauvegarde <small class="hint">(clé USB ou autre disque : chaque photo y est copiée)</small></label>
+    <input type="text" id="backupDir" placeholder="Ex : E:\Sauvegarde-mur-photo">
+    <div class="mini" id="backupSt"></div>
+
+    <button class="big prim" id="save2">Enregistrer les réglages</button>
+  </section>
+
+  <section class="card" id="msgCard" style="grid-column:1/-1;display:none">
+    <h2>💬 Messages des invités</h2>
+    <div id="msgList"></div>
+  </section>
+
   <section class="card" id="tplCard" style="grid-column:1/-1">
     <h2>🖼️ Cadres photo (templates)</h2>
     <div class="mini" style="margin-top:-6px;margin-bottom:10px">Ajoute des cadres : les invités en choisissent un sur leur téléphone, y placent 2 ou 3 photos, et le résultat arrive sur le mur. Idéal : une image <b>PNG avec des trous transparents</b> (les zones sont alors détectées toutes seules). Une image normale marche aussi : tu dessines les zones à la main.</div>
@@ -229,7 +285,7 @@ function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { ...opts, headers: { 'x-pin': PIN, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
-  if (r.status === 401) { askPin(); throw new Error('PIN'); }
+  if (r.status === 401) { let j = {}; try { j = await r.json(); } catch (_) {} askPin(j.why && j.why !== 'none' ? j.error : ''); throw new Error('PIN'); }
   return r.json();
 }
 
@@ -247,8 +303,10 @@ $('pinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('pin
 async function refresh() {
   data = await api('/api/admin/photos');
   if (!tplLoaded) { tplLoaded = true; loadTpls().catch(() => { tplLoaded = false; }); }
-  if (!settingsLoaded) { fillSettings(); settingsLoaded = true; }
-  render();
+  if (!settingsLoaded) { fillSettings(); settingsLoaded = true; loadTracks(); }
+  $('pinWarn').style.display = data.settings.pin === '1234' ? '' : 'none';
+  showBackup(data.backup);
+  render(); renderMsgs();
 }
 
 function fillSettings() {
@@ -257,6 +315,12 @@ function fillSettings() {
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
   $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false;
+  $('allowReactions').checked = s.allowReactions !== false; $('allowMessages').checked = !!s.allowMessages; $('galleryOpen').checked = !!s.galleryOpen;
+  $('eventCode').value = s.eventCode || ''; $('maxPerGuest').value = s.maxPerGuest || 0;
+  $('music').checked = !!s.music; $('musicVolume').value = s.musicVolume ?? 40; $('mvv').textContent = $('musicVolume').value;
+  $('themeAuto').checked = !!s.themeAuto; $('themeAutoMinutes').value = s.themeAutoMinutes || 5; $('tav').textContent = $('themeAutoMinutes').value;
+  const at = new Set(s.themeAutoList || []); document.querySelectorAll('#autoThemes input').forEach((c) => { c.checked = at.has(c.value); });
+  $('keepAwake').checked = s.keepAwake !== false; $('backupDir').value = s.backupDir || '';
   $('heroEffect').value = s.heroEffect || 'mix'; $('heroEmojis').value = s.heroEmojis || '';
   $('heroExit').value = s.heroExit || 'fly'; $('heroSeconds').value = s.heroSeconds || 6; $('hsv').textContent = $('heroSeconds').value;
   $('heroBadge').value = s.heroBadge || 'funny'; $('heroBadgeText').value = s.heroBadgeText || '';
@@ -311,15 +375,21 @@ async function doSave() {
     heroSeconds: Number($('heroSeconds').value), heroBadge: $('heroBadge').value, heroBadgeText: $('heroBadgeText').value,
     stickers: $('stickers').value, hats: $('hats').value,
     heroEntries: Array.from(document.querySelectorAll('#entries input:checked')).map((c) => c.value),
+    allowReactions: $('allowReactions').checked, allowMessages: $('allowMessages').checked, galleryOpen: $('galleryOpen').checked,
+    eventCode: $('eventCode').value, maxPerGuest: Number($('maxPerGuest').value) || 0,
+    music: $('music').checked, musicVolume: Number($('musicVolume').value), themeAuto: $('themeAuto').checked, themeAutoMinutes: Number($('themeAutoMinutes').value),
+    themeAutoList: Array.from(document.querySelectorAll('#autoThemes input:checked')).map((c) => c.value),
+    keepAwake: $('keepAwake').checked, backupDir: $('backupDir').value,
     publicUrl: sel === '__custom' ? $('publicUrl').value : sel, pin: $('pin').value.trim(),
   };
   try {
     const r = await api('/api/admin/settings', { method: 'POST', body: JSON.stringify(body) });
     PIN = r.settings.pin; try { sessionStorage.setItem('pin', PIN); } catch (_) {}
+    if (r.backup) showBackup(r.backup);
     toast('Réglages enregistrés ✓'); return true;
   } catch (_) { return false; }
 }
-$('save').onclick = doSave;
+$('save').onclick = doSave; $('save2').onclick = doSave;
 
 function render() {
   const by = { pending: [], approved: [], rejected: [] };
@@ -334,7 +404,7 @@ function render() {
   }
   by[tab].forEach((p) => {
     const c = document.createElement('div'); c.className = 'ph';
-    const im = document.createElement('img'); im.src = p.url; im.loading = 'lazy';
+    const im = document.createElement('img'); im.src = p.thumb || p.url; im.loading = 'lazy';
     im.onclick = () => {
       const z = $('zoom'), zi = z.querySelector('img'), zv = z.querySelector('video');
       zi.style.display = p.video ? 'none' : ''; zv.style.display = p.video ? 'block' : 'none';
@@ -353,6 +423,8 @@ function render() {
     btn('del', '🗑', 'delete');
     c.append(im, meta, acts); list.append(c);
     if (p.video) { const vb = document.createElement('div'); vb.className = 'vb'; vb.textContent = '▶ Vidéo'; c.append(vb); }
+    const rc = Object.values(p.reacts || {}).reduce((a, b) => a + b, 0);
+    if (rc) { const r = document.createElement('div'); r.className = 'rc'; r.textContent = '❤️ ' + rc; c.append(r); }
   });
 }
 
@@ -365,7 +437,10 @@ $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) retur
 $('zoom').onclick = (e) => { if (e.target.tagName === 'VIDEO') return; const v = $('zoom').querySelector('video'); v.pause(); v.removeAttribute('src'); $('zoom').style.display = 'none'; };
 $('exp').onclick = (e) => { e.preventDefault(); location.href = '/api/admin/export?pin=' + encodeURIComponent(PIN); };
 
-new EventSource('/api/events').addEventListener('photos', () => refresh().catch(() => {}));
+const evs = new EventSource('/api/events');
+evs.addEventListener('photos', () => refresh().catch(() => {}));
+evs.addEventListener('messages', () => refresh().catch(() => {}));
+evs.addEventListener('react', () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => refresh().catch(() => {}), 4000); });
 refresh().catch(() => {});
 
 // ================= Cadres photo (templates) =================
@@ -490,6 +565,67 @@ $('tplSave').onclick = async () => {
   await api(`/api/admin/templates/${ed.t.id}`, { method: 'POST', body: JSON.stringify({ name: $('tplName').value, overlay: $('tplOver').checked, slots: ed.slots, w: ed.img.naturalWidth, h: ed.img.naturalHeight }) });
   $('tplEd').style.display = 'none'; ed = null; toast('Cadre enregistré ✓'); loadTpls();
 };
+
+// ================= Invités, musique, thèmes auto, sauvegarde =================
+document.querySelectorAll('#themes button').forEach((b) => {
+  const l = document.createElement('label'), c = document.createElement('input');
+  c.type = 'checkbox'; c.value = b.dataset.t; l.append(c, document.createTextNode(b.textContent.trim())); $('autoThemes').append(l);
+});
+$('musicVolume').oninput = () => { $('mvv').textContent = $('musicVolume').value; };
+$('themeAutoMinutes').oninput = () => { $('tav').textContent = $('themeAutoMinutes').value; };
+
+function showBackup(b) {
+  const e = $('backupSt'); if (!e) return;
+  if (!$('backupDir').value.trim()) { e.textContent = 'Aucune sauvegarde configurée.'; return; }
+  if (!b || b.ok === null) e.textContent = 'Sauvegarde activée : en attente de la première copie.';
+  else if (b.ok) e.textContent = '✅ Dernière copie réussie à ' + new Date(b.last).toLocaleTimeString('fr-FR');
+  else e.textContent = '❌ Problème de sauvegarde : ' + b.err;
+}
+
+async function loadTracks() {
+  const l = $('trkList'); l.innerHTML = '';
+  const d = await (await fetch('/api/music')).json();
+  if (!d.files.length) { l.innerHTML = '<div class="mini">Aucun morceau pour l\'instant.</div>'; return; }
+  d.files.forEach((t) => {
+    const r = document.createElement('div'), n = document.createElement('span'), a = document.createElement('audio'), b = document.createElement('button');
+    r.className = 'trk'; n.textContent = '🎵 ' + t.name; a.src = '/music/' + encodeURIComponent(t.file); a.controls = true; a.preload = 'none'; a.style.height = '32px';
+    b.textContent = '🗑'; let armed = 0;
+    b.onclick = async () => {
+      if (!armed) { armed = 1; b.textContent = 'Sûr ?'; setTimeout(() => { armed = 0; b.textContent = '🗑'; }, 2500); return; }
+      await api(`/api/admin/music/${encodeURIComponent(t.file)}/delete`, { method: 'POST', body: '{}' }); loadTracks();
+    };
+    r.append(n, a, b); l.append(r);
+  });
+}
+$('musicAdd').onchange = async (e) => {
+  const files = Array.from(e.target.files); e.target.value = '';
+  for (const f of files) {
+    toast(`Envoi de ${f.name}…`);
+    try {
+      const r = await fetch('/api/admin/music', { method: 'POST', headers: { 'x-pin': PIN, 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(f.name) }, body: f });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Échec');
+    } catch (err) { toast(`${f.name} : ${err.message}`); }
+  }
+  loadTracks();
+};
+
+function renderMsgs() {
+  const msgs = data.messages || [];
+  $('msgCard').style.display = msgs.length || data.settings.allowMessages ? '' : 'none';
+  const l = $('msgList'); l.innerHTML = '';
+  if (!msgs.length) { l.innerHTML = '<div class="empty">Aucun message pour l\'instant.</div>'; return; }
+  const lbl = { pending: '⏳ En attente', approved: '✅ Affiché', rejected: '🚫 Refusé' };
+  msgs.forEach((m) => {
+    const r = document.createElement('div'); r.className = 'msgrow';
+    const tx = document.createElement('div'); tx.className = 'tx';
+    const b = document.createElement('b'); b.textContent = `${m.name || 'Anonyme'} · ${lbl[m.status]}`; tx.append(b, document.createTextNode(m.text)); r.append(tx);
+    const add = (label, bg, act) => { const x = document.createElement('button'); x.textContent = label; x.style.background = bg; x.onclick = () => api(`/api/admin/messages/${m.id}/${act}`, { method: 'POST', body: '{}' }).then(() => refresh()); r.append(x); };
+    if (m.status !== 'approved') add('✓ Afficher', 'var(--ok)', 'approve');
+    if (m.status === 'pending') add('✗ Refuser', '#e08a1e', 'reject');
+    add('🗑', 'var(--err)', 'delete');
+    l.append(r);
+  });
+}
 </script>
 </body>
 </html>

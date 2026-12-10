@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR code à imprimer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: #f4f0fb; color: #241b3a; text-align: center; }
+  .page { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { font-size: 2.2rem; margin: 10px 0 4px; } .sub { color: #6b6483; font-size: 1.15rem; margin-bottom: 18px; }
+  .card { background: #fff; border-radius: 24px; padding: 28px 20px; box-shadow: 0 8px 30px rgba(60,20,120,.15); margin: 18px 0; }
+  canvas { width: min(70vw, 380px); height: auto; image-rendering: pixelated; }
+  .url { font-weight: 700; word-break: break-all; margin-top: 10px; font-size: 1.05rem; }
+  .step { font-size: 1.3rem; font-weight: 800; margin-bottom: 14px; }
+  button { margin: 8px; padding: 14px 26px; border: 0; border-radius: 14px; font-weight: 800; font-size: 1rem; background: linear-gradient(90deg,#7b4bff,#ff2d95); color: #fff; cursor: pointer; }
+  .note { color: #6b6483; font-size: .9rem; }
+  @media print { body { background: #fff; } .noprint { display: none; } .card { box-shadow: none; border: 2px solid #241b3a; page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1 id="t"></h1>
+  <div class="sub">Scanne le QR code avec l'appareil photo de ton téléphone</div>
+  <div class="card"><div class="step">📸 Envoie tes photos</div><canvas id="c1"></canvas><div class="url" id="u1"></div></div>
+  <div class="card" id="albumCard" style="display:none"><div class="step">📥 Récupère toutes les photos</div><canvas id="c2"></canvas><div class="url" id="u2"></div></div>
+  <div class="noprint"><button onclick="print()">🖨️ Imprimer</button><div class="note">L'adresse change si le mode Internet est relancé : réimprime alors cette page.</div></div>
+</div>
+<script src="/qr.js"></script>
+<script>
+(async () => {
+  const [info, cfg] = await Promise.all([fetch('/api/info').then((r) => r.json()), fetch('/api/config').then((r) => r.json())]);
+  document.getElementById('t').textContent = cfg.title || 'Mur photo';
+  document.title = 'QR code – ' + (cfg.title || 'Mur photo');
+  QR.drawQR(document.getElementById('c1'), info.guestUrl, 520);
+  document.getElementById('u1').textContent = info.url.replace(/^https?:\/\//, '');
+  if (cfg.galleryOpen) {
+    document.getElementById('albumCard').style.display = '';
+    QR.drawQR(document.getElementById('c2'), info.albumUrl, 520);
+    document.getElementById('u2').textContent = info.albumUrl.replace(/^https?:\/\//, '').replace(/\?c=.*/, '');
+  }
+})();
+</script>
+</body>
+</html>

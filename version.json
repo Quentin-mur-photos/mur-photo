@@ -1,14 +1,17 @@
 {
-  "build": 6,
-  "version": "1.5",
-  "notes": "Vidéos de 10 s max activables depuis l'administration",
+  "build": 7,
+  "version": "2.0",
+  "notes": "Fiabilité (relance auto, anti-veille, sauvegarde, PIN), QR à imprimer, code événement, miniatures, réactions, messages, album, musique, thème auto, limite par invité",
   "files": {
-    "LISEZ-MOI.md": "75d24937a6e1c0407bd0d6e4684d8e6a49543d75b8d89d3f37ef557b03968283",
-    "public/admin.html": "b9c17e3569afa05dbeff1c9c649c703978198e511e3d8fb41e22a958b1d40525",
+    "LISEZ-MOI.md": "adb77e71ffddc8ea015d704a13d63fc6905621bfd0c46445a793514c676a5915",
+    "public/admin.html": "4deacd930b0e9a53fabce2a42793ffd84712076ed97e175687bc71920af61e53",
+    "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
+    "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
-    "public/upload.html": "b67dbc56d323ba3ad0d5d4d3c951ce1367cb7b92d1e4be2b27ecbfbced67b343",
-    "public/wall.html": "c58530f831254210d938b11dbedf77fa191845d215992e14e70bdfab0cf06e11",
-    "server.js": "14d0eed46da43eb8694f7f387f358332228cdffcb2385e875fc687f71113cc12",
+    "public/upload.html": "ed5fc8b1387c5a9062d26bd864aec79db75163869a36f19d5330409cd1ea0fb0",
+    "public/wall.html": "f65f1277d41c3aa80c5d710524c8d5d6e25fde1e696c3b4610e080b0b7ed65fc",
+    "server.js": "b3b427efc03f8faec0f001902107a3eabe3766df2eef9d25d061895cc58d3037",
+    "tests/smoke.js": "ac79fcc80bce148108afcb0ebb3eee31791978364a5d4e4f76c20cfc5bf623ad",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }

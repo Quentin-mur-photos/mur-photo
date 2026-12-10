@@ -35,8 +35,8 @@
   .msg { margin-top:14px; padding: 12px 14px; border-radius: 12px; font-weight:600; display:none; }
   .msg.ok { display:block; background:#e5f8ed; color:#0e7a3f; }
   .msg.err { display:block; background:#fde7ea; color:#a3243a; }
-  .modes { display:none; gap:8px; margin-top:18px; }
-  .modes button { flex:1; padding:12px 6px; border:2px solid #e6e1f2; background:#faf9fd; border-radius:14px; font-weight:800; font-size:.95rem; color:var(--ink); cursor:pointer; }
+  .modes { display:none; gap:8px; margin-top:18px; flex-wrap:wrap; }
+  .modes button { flex:1 1 30%; padding:12px 6px; border:2px solid #e6e1f2; background:#faf9fd; border-radius:14px; font-weight:800; font-size:.95rem; color:var(--ink); cursor:pointer; }
   .modes button.on { border-color: var(--bg2); background:#efe9ff; color: var(--bg2); }
   .tpls { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
   .tpls button { border:3px solid #e6e1f2; background:#faf9fd; border-radius:16px; padding:8px; cursor:pointer; font-weight:700; color:var(--ink); font-size:.85rem; }
@@ -48,6 +48,18 @@
   .fhint { font-size:.88rem; color:var(--muted); margin-top:8px; text-align:center; }
   #vPrev, #vLiveView { width:100%; max-height:46vh; border-radius:14px; background:#000; margin-top:10px; display:none; }
   .vcount { text-align:center; font-weight:800; font-size:1.6rem; color:var(--err); margin-top:8px; }
+  .gal { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+  .gal img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; display:block; background:#eee; }
+  .gal div { position:relative; } .gal i { position:absolute; right:4px; bottom:4px; background:rgba(0,0,0,.6); color:#fff; font-style:normal; font-size:.7rem; font-weight:700; border-radius:8px; padding:1px 6px; }
+  #lb { position:fixed; inset:0; background:rgba(15,8,35,.94); z-index:50; display:none; flex-direction:column; align-items:center; justify-content:center; padding:14px; }
+  #lb img { max-width:100%; max-height:62vh; border-radius:12px; }
+  #lbX { position:absolute; top:12px; right:14px; background:rgba(255,255,255,.2); color:#fff; border:0; border-radius:50%; width:42px; height:42px; font-size:1.2rem; }
+  #lbName { color:#fff; margin:10px 0; font-weight:700; }
+  #lbBar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  #lbBar button { background:#fff; border:0; border-radius:16px; padding:10px 14px; font-size:1.5rem; cursor:pointer; }
+  #lbBar button small { font-size:.8rem; font-weight:800; margin-left:4px; color:#241b3a; }
+  #lbBar button:active { transform:scale(1.25); }
+  textarea { width:100%; padding:14px; border:2px solid #e6e1f2; border-radius:14px; font:inherit; background:#faf9fd; resize:none; }
   .link { background:none; border:0; color:var(--bg2); font-weight:700; padding:8px 0; cursor:pointer; font-size:.9rem; }
   .bar { height:8px; border-radius:6px; background:#ece8f6; overflow:hidden; margin-top:14px; display:none; }
   .bar i { display:block; height:100%; width:0; background: linear-gradient(90deg, var(--bg1), var(--bg2)); transition: width .25s; }
@@ -65,7 +77,13 @@
     <label for="caption">Un petit mot <small>(facultatif)</small></label>
     <input id="caption" type="text" maxlength="100" placeholder="Ex : Quelle soirée !">
 
-    <div class="modes" id="modeBar"><button id="mPhoto" class="on">📷 Photos</button><button id="mFrame" style="display:none">🖼️ Cadres</button><button id="mVideo" style="display:none">🎥 Vidéo</button></div>
+    <div id="codeBox" style="display:none">
+      <label style="margin-top:18px">Code de l'événement</label>
+      <input id="codeIn" type="text" placeholder="Demande le code à l'organisateur" autocapitalize="off" autocomplete="off">
+      <button class="send" id="codeOk" style="margin-top:8px">Valider le code</button>
+    </div>
+
+    <div class="modes" id="modeBar"><button id="mPhoto" class="on">📷 Photos</button><button id="mFrame" style="display:none">🖼️ Cadres</button><button id="mVideo" style="display:none">🎥 Vidéo</button><button id="mGallery" style="display:none">❤️ Galerie</button><button id="mMsg" style="display:none">💬 Message</button></div>
 
     <div id="photoBox">
     <label style="margin-top:18px">Tes photos</label>
@@ -79,6 +97,18 @@
     <div class="thumbs" id="thumbs"></div>
     <div class="bar" id="bar"><i id="barfill"></i></div>
     <button class="send" id="send" disabled>Envoyer sur le mur</button>
+    </div>
+
+    <div id="galBox" style="display:none">
+      <label style="margin-top:18px">Les photos du mur <small>(touche une photo pour réagir)</small></label>
+      <div class="gal" id="galGrid"></div>
+    </div>
+
+    <div id="msgBox" style="display:none">
+      <label style="margin-top:18px">Ton message pour le mur</label>
+      <textarea id="mText" maxlength="140" rows="3" placeholder="Ex : Bon anniversaire, on t'aime !"></textarea>
+      <div class="fhint" id="mCount">0 / 140</div>
+      <button class="send" id="mSend" disabled>Envoyer le message</button>
     </div>
 
     <div id="videoBox" style="display:none">
@@ -117,8 +147,10 @@
       <input id="slotFile" type="file" accept="image/*">
     </div>
     <div class="msg" id="msg"></div>
+    <a class="link" id="albumLink" href="#" style="display:none;text-align:center;text-decoration:none;margin-top:10px">📥 Récupérer toutes les photos de la soirée</a>
   </div>
 </div>
+<div id="lb"><button id="lbX">✕</button><img id="lbImg" alt=""><div id="lbName"></div><div id="lbBar"></div></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -127,9 +159,26 @@ let items = []; // { file, thumb, status }
 
 try { $('name').value = localStorage.getItem('guestName') || ''; } catch (_) {}
 
-fetch('/api/photos').then((r) => r.json()).then((d) => {
-  if (d.settings && d.settings.title) $('title').textContent = '📸 ' + d.settings.title;
-}).catch(() => {});
+// Identité anonyme de l'appareil (pour la limite par personne) et code de l'événement (dans le QR code)
+let gid = '', evCode = '';
+try {
+  gid = localStorage.getItem('guestId') || (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 24);
+  localStorage.setItem('guestId', gid);
+  const qc = new URLSearchParams(location.search).get('c');
+  if (qc) localStorage.setItem('eventCode', qc);
+  evCode = localStorage.getItem('eventCode') || '';
+} catch (_) {}
+const GH = () => ({ 'x-guest': gid, 'x-code': encodeURIComponent(evCode) });
+function needCode(msg) {
+  $('codeBox').style.display = ''; if (msg) setMsg(msg, 'err');
+}
+$('codeOk').onclick = () => {
+  evCode = $('codeIn').value.trim();
+  try { localStorage.setItem('eventCode', evCode); } catch (_) {}
+  $('codeBox').style.display = 'none'; setMsg('Code enregistré. Tu peux envoyer ton envoi 🙂', 'ok');
+};
+// Une réponse « code incorrect » réaffiche la saisie du code
+async function checkCode(r, j) { if (r.status === 403 && j && j.code) { needCode(j.error); return true; } return false; }
 
 $('file').addEventListener('change', (e) => {
   items = Array.from(e.target.files).map((file) => ({ file, thumb: URL.createObjectURL(file), status: 'wait' }));
@@ -168,9 +217,20 @@ async function shrink(file) {
     c.width = Math.round(bmp.width * ratio); c.height = Math.round(bmp.height * ratio);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', QUALITY));
-    if (blob && blob.size > 0) return blob;
+    if (blob && blob.size > 0) return { blob, thumb: await thumbFromCanvas(c) };
   } catch (_) {}
-  return file; // repli : on envoie l'original (JPEG/PNG/WebP)
+  return { blob: file, thumb: null }; // repli : on envoie l'original (JPEG/PNG/WebP)
+}
+// Petite miniature jointe à l'envoi : le mur et l'administration restent légers avec beaucoup de photos
+function thumbFromCanvas(src) {
+  const k = Math.min(1, 420 / Math.max(src.width, src.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob(res, 'image/jpeg', 0.78));
+}
+function withThumb(blob, thumb, headers) {
+  if (thumb && thumb.size > 0 && thumb.size < 400 * 1024) { headers['x-thumb'] = String(thumb.size); return new Blob([thumb, blob]); }
+  return blob;
 }
 
 $('send').addEventListener('click', async () => {
@@ -184,13 +244,11 @@ $('send').addEventListener('click', async () => {
     items[i].status = 'work'; renderThumbs();
     $('barfill').style.width = (i / items.length * 100) + '%';
     try {
-      const blob = await shrink(items[i].file);
-      const r = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption) },
-        body: blob,
-      });
+      const sh = await shrink(items[i].file);
+      const hd = { 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption), ...GH() };
+      const r = await fetch('/api/upload', { method: 'POST', headers: hd, body: withThumb(sh.blob, sh.thumb, hd) });
       const j = await r.json().catch(() => ({}));
+      if (await checkCode(r, j)) { items[i].status = 'fail'; renderThumbs(); break; }
       if (!r.ok) throw new Error(j.error || 'Échec de l\'envoi');
       if (j.status === 'pending') pending = true;
       items[i].status = 'done'; okCount++;
@@ -211,27 +269,39 @@ $('send').addEventListener('click', async () => {
 
 // ================= Cadres =================
 let TPLS = [], curT = null, tImg = null, slots = [], activeSlot = -1, mode = 'photo';
-let allowVideo = false;
+let allowVideo = false, cfg = {};
 function setMode(m) {
   if (mode === 'video' && m !== 'video') stopLive();
   mode = m;
   $('photoBox').style.display = m === 'photo' ? '' : 'none';
   $('frameBox').style.display = m === 'frame' ? '' : 'none';
   $('videoBox').style.display = m === 'video' ? '' : 'none';
-  $('mPhoto').classList.toggle('on', m === 'photo'); $('mFrame').classList.toggle('on', m === 'frame'); $('mVideo').classList.toggle('on', m === 'video');
+  $('galBox').style.display = m === 'gallery' ? '' : 'none';
+  $('msgBox').style.display = m === 'msg' ? '' : 'none';
+  for (const [id, k] of [['mPhoto', 'photo'], ['mFrame', 'frame'], ['mVideo', 'video'], ['mGallery', 'gallery'], ['mMsg', 'msg']]) $(id).classList.toggle('on', m === k);
   setMsg('');
+  if (m === 'gallery') loadGallery();
 }
 $('mPhoto').onclick = () => setMode('photo');
 $('mFrame').onclick = () => setMode('frame');
 $('mVideo').onclick = () => setMode('video');
+$('mGallery').onclick = () => setMode('gallery');
+$('mMsg').onclick = () => setMode('msg');
 function updateModes() {
   $('mFrame').style.display = TPLS.length ? '' : 'none';
   $('mVideo').style.display = allowVideo ? '' : 'none';
-  $('modeBar').style.display = TPLS.length || allowVideo ? 'flex' : 'none';
-  if ((mode === 'frame' && !TPLS.length) || (mode === 'video' && !allowVideo)) setMode('photo');
+  $('mGallery').style.display = cfg.allowReactions ? '' : 'none';
+  $('mMsg').style.display = cfg.allowMessages ? '' : 'none';
+  $('modeBar').style.display = TPLS.length || allowVideo || cfg.allowReactions || cfg.allowMessages ? 'flex' : 'none';
+  if ((mode === 'frame' && !TPLS.length) || (mode === 'video' && !allowVideo) || (mode === 'gallery' && !cfg.allowReactions) || (mode === 'msg' && !cfg.allowMessages)) setMode('photo');
 }
 async function loadConfig() {
-  try { const d = await (await fetch('/api/photos', { cache: 'no-store' })).json(); allowVideo = !!(d.settings && d.settings.allowVideo); } catch (_) {}
+  try {
+    cfg = await (await fetch('/api/config', { cache: 'no-store' })).json(); allowVideo = !!cfg.allowVideo;
+    if (cfg.title) $('title').textContent = '📸 ' + cfg.title;
+    if (cfg.requiresCode && !evCode) needCode();
+    const al = $('albumLink'); al.style.display = cfg.galleryOpen ? '' : 'none'; al.href = '/album' + (evCode ? '?c=' + encodeURIComponent(evCode) : '');
+  } catch (_) {}
   updateModes();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadConfig(); loadTemplates(); } });
@@ -341,8 +411,11 @@ $('fSend').addEventListener('click', async () => {
     const out = document.createElement('canvas'), k = 1600 / Math.max(tImg.naturalWidth, tImg.naturalHeight);
     render(false, out, Math.round(tImg.naturalWidth * k));
     const blob = await new Promise((res) => out.toBlob(res, 'image/jpeg', 0.88));
-    const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption) }, body: blob });
+    const hd = { 'Content-Type': 'application/octet-stream', 'x-name': encodeURIComponent(name), 'x-caption': encodeURIComponent(caption), ...GH() };
+    const th = await thumbFromCanvas(out);
+    const r = await fetch('/api/upload', { method: 'POST', headers: hd, body: withThumb(blob, th, hd) });
     const j = await r.json().catch(() => ({}));
+    if (await checkCode(r, j)) { updateFrameUi(); return; }
     if (!r.ok) throw new Error(j.error || 'Échec de l\'envoi');
     setMsg(j.status === 'pending' ? 'Merci ! Ton cadre sera affiché dès validation 🎉' : 'Envoyé ! Regarde le grand écran 🎉', 'ok');
     slots.forEach((s) => { s.src = null; s.fx = s.fy = .5; });
@@ -376,7 +449,14 @@ async function useVideo(blob, knownDur) {
   pv.muted = true; pv.src = url;
   await new Promise((ok) => { pv.onloadedmetadata = ok; pv.onerror = ok; setTimeout(ok, 4000); });
   const dur = knownDur || (isFinite(pv.duration) ? pv.duration : 0);
-  if (dur > VMAX + 0.6) { vMsg(`Cette vidéo dure ${Math.round(dur)} s : ${VMAX} secondes maximum. Filme-en une plus courte.`, 'err'); pv.removeAttribute('src'); return; }
+  if (dur > VMAX + 0.6) {
+    pv.removeAttribute('src');
+    if (blob instanceof File && HTMLMediaElement.prototype.captureStream && window.MediaRecorder) {
+      vMsg(`Cette vidéo dure ${Math.round(dur)} s : ${VMAX} s maximum. Je garde les ${VMAX} premières secondes…`, 'err');
+      try { await trimVideo(blob); } catch (_) { vMsg('Impossible de la raccourcir ici. Filme-en une plus courte.', 'err'); }
+    } else vMsg(`Cette vidéo dure ${Math.round(dur)} s : ${VMAX} secondes maximum. Filme-en une plus courte.`, 'err');
+    return;
+  }
   let poster = null;
   if (pv.videoWidth) {
     try {
@@ -433,8 +513,9 @@ function xhrSend(url, headers, body, onProgress) {
   return new Promise((ok, ko) => {
     const x = new XMLHttpRequest(); x.open('POST', url);
     for (const k in headers) x.setRequestHeader(k, headers[k]);
+    const g = GH(); for (const k in g) x.setRequestHeader(k, g[k]);
     x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
-    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (_) {} x.status < 300 ? ok(j) : ko(new Error(j.error || 'Échec de l\'envoi')); };
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (_) {} if (x.status === 403 && j.code) needCode(); x.status < 300 ? ok(j) : ko(new Error(j.error || 'Échec de l\'envoi')); };
     x.onerror = () => ko(new Error('Connexion perdue. Réessaie.'));
     x.send(body);
   });
@@ -453,6 +534,73 @@ $('vSend').addEventListener('click', async () => {
   } catch (e) { vMsg(e.message, 'err'); $('vSend').disabled = false; }
   setTimeout(() => { $('vBar').style.display = 'none'; }, 600);
 });
+
+// ================= Galerie et réactions =================
+let GAL = { photos: [], reactions: [] }, lbPhoto = null;
+async function loadGallery() {
+  const g = $('galGrid'); g.textContent = 'Chargement…';
+  try {
+    const r = await fetch('/api/gallery', { headers: GH(), cache: 'no-store' }), d = await r.json();
+    if (await checkCode(r, d)) { g.textContent = ''; return; }
+    if (!r.ok) { g.textContent = d.error || 'Galerie indisponible.'; return; }
+    GAL = d; g.innerHTML = '';
+    if (!d.photos.length) { g.textContent = 'Pas encore de photo sur le mur.'; return; }
+    d.photos.forEach((p) => {
+      const c = document.createElement('div'), im = document.createElement('img');
+      im.src = p.thumb || p.url; im.loading = 'lazy'; im.onclick = () => openLb(p); c.append(im);
+      const n = Object.values(p.reacts || {}).reduce((a, b) => a + b, 0);
+      if (n) { const b = document.createElement('i'); b.textContent = '❤️ ' + n; c.append(b); }
+      g.append(c);
+    });
+  } catch (_) { g.textContent = 'Connexion impossible.'; }
+}
+function openLb(p) {
+  lbPhoto = p; $('lbImg').src = p.url; $('lbName').textContent = (p.video ? '🎥 ' : '') + (p.name || '');
+  const bar = $('lbBar'); bar.innerHTML = '';
+  GAL.reactions.forEach((e) => {
+    const b = document.createElement('button'); b.innerHTML = e + '<small></small>';
+    const set = () => { b.querySelector('small').textContent = (p.reacts && p.reacts[e]) || ''; }; set();
+    b.onclick = async () => {
+      if (navigator.vibrate) navigator.vibrate(15);
+      p.reacts = p.reacts || {}; p.reacts[e] = (p.reacts[e] || 0) + 1; set();
+      fetch('/api/react', { method: 'POST', headers: { 'Content-Type': 'application/json', ...GH() }, body: JSON.stringify({ id: p.id, emoji: e }) }).catch(() => {});
+    };
+    bar.append(b);
+  });
+  $('lb').style.display = 'flex';
+}
+$('lbX').onclick = () => { $('lb').style.display = 'none'; lbPhoto = null; };
+
+// ================= Messages =================
+$('mText').addEventListener('input', () => { const n = $('mText').value.trim().length; $('mCount').textContent = `${$('mText').value.length} / 140`; $('mSend').disabled = n === 0; });
+$('mSend').addEventListener('click', async () => {
+  const name = $('name').value.trim(), text = $('mText').value.trim(); if (!text) return;
+  $('mSend').disabled = true;
+  try {
+    const r = await fetch('/api/message', { method: 'POST', headers: { 'Content-Type': 'application/json', ...GH() }, body: JSON.stringify({ name, text }) });
+    const j = await r.json().catch(() => ({}));
+    if (await checkCode(r, j)) return;
+    if (!r.ok) throw new Error(j.error || 'Échec de l\'envoi');
+    setMsg(j.status === 'pending' ? 'Merci ! Ton message sera affiché dès validation 💬' : 'Envoyé ! Regarde le grand écran 💬', 'ok');
+    $('mText').value = ''; $('mCount').textContent = '0 / 140';
+  } catch (e) { setMsg(e.message, 'err'); $('mSend').disabled = false; }
+});
+
+// ================= Raccourcir une vidéo trop longue (si le navigateur sait le faire) =================
+async function trimVideo(file) {
+  setMsg('Découpe en cours… (10 secondes)');
+  const v = document.createElement('video'); v.playsInline = true; v.src = URL.createObjectURL(file); v.volume = 0.001;
+  await new Promise((ok) => { v.onloadedmetadata = ok; setTimeout(ok, 4000); });
+  const stream = v.captureStream(); const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mt = types.find((t) => MediaRecorder.isTypeSupported(t)) || '';
+  const rec = new MediaRecorder(stream, mt ? { mimeType: mt, videoBitsPerSecond: 2500000 } : undefined), chunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  const done = new Promise((ok) => { rec.onstop = ok; });
+  rec.start(500); await v.play();
+  setTimeout(() => { try { rec.stop(); v.pause(); } catch (_) {} }, 10000);
+  await done; v.removeAttribute('src');
+  await useVideo(new Blob(chunks, { type: rec.mimeType || 'video/webm' }), VMAX);
+}
 </script>
 </body>
 </html>

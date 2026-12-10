@@ -1,0 +1,125 @@
+// Test de fumee : lance le serveur sur un dossier temporaire et verifie les principales fonctions.
+// Usage : node tests/smoke.js
+const { spawn } = require('child_process');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const PORT = 3400 + Math.floor(Math.random() * 400);
+const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'mur-test-'));
+const BACKUP = fs.mkdtempSync(path.join(os.tmpdir(), 'mur-bak-'));
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const FAKEJPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]);
+let ok = 0, ko = 0;
+const check = (name, cond, extra) => { if (cond) { ok++; console.log('  OK  ', name); } else { ko++; console.log('  ECHEC', name, extra === undefined ? '' : JSON.stringify(extra)); } };
+
+function req(method, p, { body, headers = {}, raw } = {}) {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? null : (Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body)));
+    const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: { ...(data ? { 'content-length': data.length } : {}), ...headers } }, (res) => {
+      const chunks = []; res.on('data', (c) => chunks.push(c));
+      res.on('end', () => { const b = Buffer.concat(chunks); let j = null; if (!raw) { try { j = JSON.parse(b.toString()); } catch (e) {} } resolve({ status: res.statusCode, json: j, buf: b, headers: res.headers }); });
+    });
+    r.on('error', reject); if (data) r.write(data); r.end();
+  });
+}
+const admin = (m, p, body, h = {}) => req(m, p, { body, headers: h });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let log = ''; srv.stdout.on('data', (d) => log += d); srv.stderr.on('data', (d) => log += d);
+  for (let i = 0; i < 40; i++) { try { await req('GET', '/api/info'); break; } catch (e) { await sleep(250); } }
+  try {
+    console.log('Reglages de base');
+    let r = await admin('POST', '/api/admin/settings', { allowReactions: true, allowMessages: true, moderation: true, backupDir: BACKUP });
+    check('reglages enregistres', r.status === 200, r.json);
+    check('sauvegarde configuree', r.json && r.json.backup, r.json);
+
+    console.log('Envoi + miniature');
+    r = await req('POST', '/api/upload', { body: Buffer.concat([FAKEJPG, PNG]), headers: { 'x-thumb': String(FAKEJPG.length), 'x-guest': 'invite0001' } });
+    check('upload accepte', r.status === 200 && r.json.ok, r.json);
+    r = await admin('GET', '/api/admin/photos');
+    let ph = r.json.photos[0];
+    check('photo en attente avec miniature', ph && ph.status === 'pending' && ph.thumb, ph);
+    check('miniature servie', (await req('GET', '/photos/' + ph.thumb, { raw: true })).status === 200);
+    r = await req('POST', '/api/upload', { body: Buffer.from('pas une image') });
+    check('fichier invalide refuse (415)', r.status === 415, r.status);
+
+    console.log('Moderation, reactions');
+    r = await admin('POST', '/api/admin/photos/' + ph.id + '/approve');
+    check('validation', r.status === 200, r.status);
+    r = await req('POST', '/api/react', { body: { id: ph.id, emoji: '❤️' } });
+    check('reaction acceptee', r.status === 200 && r.json.reacts['❤️'] === 1, r.json);
+    r = await req('POST', '/api/react', { body: { id: ph.id, emoji: '💩' } });
+    check('emoji interdit refuse', r.status === 404, r.status);
+
+    console.log('Messages');
+    r = await req('POST', '/api/message', { body: { name: 'Léa', text: 'Joyeux anniversaire !' } });
+    check('message envoye (en attente)', r.status === 200 && r.json.status === 'pending', r.json);
+    check('message non visible avant validation', (await req('GET', '/api/messages')).json.messages.length === 0);
+    r = await admin('GET', '/api/admin/photos');
+    const m = r.json.messages[0];
+    check('message dans l\'admin', !!m, r.json.messages);
+    await admin('POST', '/api/admin/messages/' + m.id + '/approve');
+    r = await req('GET', '/api/messages');
+    check('message visible apres validation', r.json.messages.length === 1 && /Joyeux/.test(r.json.messages[0].text), r.json);
+
+    console.log('Limite par invite');
+    await admin('POST', '/api/admin/settings', { maxPerGuest: 2 });
+    let codes = [];
+    for (let i = 0; i < 3; i++) codes.push((await req('POST', '/api/upload', { body: PNG, headers: { 'x-guest': 'invite0001' } })).status);
+    check('2 photos max par invite (le 1er envoi compte deja)', codes.filter((c) => c === 200).length === 1 && codes.includes(429) || codes.includes(403), codes);
+    r = await req('POST', '/api/upload', { body: PNG, headers: { 'x-guest': 'autreinvite2' } });
+    check('un autre invite peut envoyer', r.status === 200, r.status);
+    await admin('POST', '/api/admin/settings', { maxPerGuest: 0 });
+
+    console.log('Code evenement');
+    await admin('POST', '/api/admin/settings', { eventCode: 'FETE2026' });
+    r = await req('POST', '/api/upload', { body: PNG });
+    check('sans code : refuse (403)', r.status === 403, r.status);
+    r = await req('POST', '/api/upload', { body: PNG, headers: { 'x-code': 'fete2026', 'x-guest': 'invite0003' } });
+    check('avec code (casse ignoree) : accepte', r.status === 200, r.status);
+    check('QR invites contient le code', /c=FETE2026/.test((await req('GET', '/api/info')).json.guestUrl), (await req('GET', '/api/info')).json);
+
+    console.log('Album');
+    r = await req('GET', '/api/album?c=FETE2026');
+    check('album ferme par defaut (403)', r.status === 403, r.status);
+    await admin('POST', '/api/admin/settings', { galleryOpen: true });
+    r = await req('GET', '/api/album');
+    check('album ouvert mais code requis (403)', r.status === 403, r.status);
+    r = await req('GET', '/api/album?c=FETE2026');
+    check('album avec code', r.status === 200 && Array.isArray(r.json.photos || r.json) , r.json);
+    r = await req('GET', '/api/album.zip?c=FETE2026', { raw: true });
+    check('album ZIP', r.status === 200 && r.buf.slice(0, 2).toString() === 'PK', r.status);
+    await admin('POST', '/api/admin/settings', { eventCode: '' });
+
+    console.log('Pages');
+    for (const pg of ['/wall', '/admin', '/', '/qr', '/album']) check('page ' + pg, (await req('GET', pg, { raw: true })).status === 200);
+
+    console.log('Sauvegarde');
+    await sleep(500);
+    const bf = fs.existsSync(BACKUP) ? fs.readdirSync(BACKUP, { recursive: true }).map(String) : [];
+    check('photos copiees dans le dossier de sauvegarde', bf.some((f) => /\.(png|jpg)$/.test(f)), bf);
+    check('etat sauvegarde', bf.some((f) => /state\.json$/.test(f)), bf);
+
+    console.log('Securite administration');
+    const remote = { 'x-forwarded-for': '203.0.113.9' };
+    r = await admin('GET', '/api/admin/photos', undefined, { ...remote, 'x-pin': '1234' });
+    check('PIN par defaut refuse a distance', r.status === 401 && r.json && r.json.why === 'default', r.json);
+    await admin('POST', '/api/admin/settings', { pin: '987654' });
+    r = await admin('GET', '/api/admin/photos', undefined, { ...remote, 'x-pin': '987654' });
+    check('bon PIN accepte a distance', r.status === 200, r.status);
+    let last;
+    for (let i = 0; i < 7; i++) last = await admin('GET', '/api/admin/photos', undefined, { ...remote, 'x-forwarded-for': '198.51.100.7', 'x-pin': '000' + i });
+    check('blocage apres plusieurs erreurs', last.status === 429 || (last.json && last.json.why === 'locked'), [last.status, last.json]);
+    r = await admin('GET', '/api/admin/photos', undefined, { ...remote, 'x-forwarded-for': '198.51.100.7', 'x-pin': '987654' });
+    check('meme le bon PIN est refuse pendant le blocage', r.status !== 200, r.status);
+  } catch (e) { ko++; console.log('ERREUR', e); }
+  srv.kill();
+  if (ko) console.log('\nLog serveur :\n' + log.slice(-1500));
+  console.log(`\n${ok} reussis, ${ko} echecs`);
+  fs.rmSync(DATA, { recursive: true, force: true }); fs.rmSync(BACKUP, { recursive: true, force: true });
+  process.exit(ko ? 1 : 0);
+})();
