@@ -1,10 +1,10 @@
 {
-  "build": 20,
-  "version": "2.6.1",
-  "notes": "Theme Noel : Pere Noel, traineau, rennes, boules, etoiles, plus de neige",
+  "build": 21,
+  "version": "2.6.2",
+  "notes": "Emojis par categories (Noel, nature, visages...) et preset Noel",
   "files": {
-    "LISEZ-MOI.md": "dabe9d1286e7e396f20522c44571892ffe7c484fde746635455ff5b67b391d8c",
-    "public/admin.html": "22f3feb71c10c3ec6886c90a61f5d710f12e884ac85b40c0a16d43d47941da2a",
+    "LISEZ-MOI.md": "14ac3f9b398ddd0ac9a6ead895155714454cc09835ee23dc3a06bd1acedd1b38",
+    "public/admin.html": "64f039b08f9f7eb51c19d55d5a26298243e956f58132c1928f5fae2ebad3e2f9",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
