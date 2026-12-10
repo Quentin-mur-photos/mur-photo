@@ -86,6 +86,11 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 - **Changement de thème automatique** : choisis les thèmes et la durée (de 1 à 60 minutes).
 - Les photos sont maintenant envoyées avec une **miniature** : le mur et l'administration restent fluides avec beaucoup de photos.
 
+## Vidéos : couper et changer de caméra (téléphone)
+- **Choisir l'extrait** : une fois la vidéo choisie, deux curseurs « Début » et « Fin » permettent de ne garder que le passage voulu (10 secondes maximum, même si la vidéo d'origine est plus longue). La découpe se fait au moment de l'envoi et dure autant que l'extrait. Sur certains iPhone, le navigateur ne sait pas découper : il faut alors raccourcir la vidéo dans la galerie.
+- **Caméra avant ou arrière** : « Filmer une vidéo » ouvre la caméra arrière, « 🤳 Filmer avec la caméra avant » le selfie. Avec « Filmer ici » (mode Internet), un bouton 🔄 bascule d'une caméra à l'autre.
+- **Arrêter avant 10 s** : pendant un enregistrement « Filmer ici », le bouton devient « ■ Arrêter l'enregistrement ».
+
 ## Quand une photo est validée
 
 Elle s'affiche en grand avec des confettis et le prénom de l'invité, puis rejoint le thème en cours.
