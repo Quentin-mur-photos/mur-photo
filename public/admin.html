@@ -81,6 +81,9 @@
   .msgrow { display:flex; align-items:center; gap:10px; padding:10px; border:2px solid var(--line); border-radius:12px; margin-top:8px; flex-wrap:wrap; }
   .msgrow .tx { flex:1 1 240px; } .msgrow .tx b { display:block; font-size:.8rem; color:var(--muted); }
   .msgrow button { border:0; border-radius:8px; padding:8px 12px; color:#fff; font-weight:700; cursor:pointer; }
+  .prow img { width:64px; height:64px; object-fit:cover; border-radius:10px; flex:none; background:#eee; }
+  .prow .st { font-size:.8rem; font-weight:800; border-radius:8px; padding:3px 8px; color:#fff; background:var(--muted); }
+  .prow .st.pending { background:#e08a1e; } .prow .st.approved, .prow .st.printing { background:#3a7bd5; } .prow .st.done { background:var(--ok); } .prow .st.failed { background:var(--err); }
   .rc { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.65); color:#fff; border-radius:8px; padding:3px 8px; font-size:.78rem; font-weight:700; pointer-events:none; }
   hr.sep { border:0; border-top:1px solid var(--line); margin:20px 0 4px; }
 </style>
@@ -235,6 +238,27 @@
     <button class="big prim" id="save2">Enregistrer les réglages</button>
   </section>
 
+  <section class="card" id="printCard" style="grid-column:1/-1">
+    <h2>🖨️ Impression des souvenirs <small class="hint">(imprimante photo, papier 10×15)</small></h2>
+    <div class="row"><span>Autoriser les invités à imprimer leurs photos <small class="hint">(bouton 🖨️ dans la galerie du téléphone)</small></span><span class="sw"><input type="checkbox" id="printEnabled"><i></i></span></div>
+    <div class="row"><span>Imprimer sans validation <small class="hint">(sinon tu valides chaque demande plus bas)</small></span><span class="sw"><input type="checkbox" id="printAuto"><i></i></span></div>
+    <label>Imprimante</label>
+    <div style="display:flex;gap:8px"><select id="printerName" style="flex:1"><option value="">(imprimante par défaut de Windows)</option></select><button class="soft" id="printerScan" style="flex:none;padding:0 14px">🔍 Détecter</button></div>
+    <label>Format du papier <small class="hint">(choisis celui du 10×15 : souvent « 4x6 » ou « 6x4 »)</small></label>
+    <select id="printPaper"><option value="">(détecter automatiquement le 10×15)</option></select>
+    <label>Tirages maximum par personne <small class="hint">(0 = illimité)</small></label>
+    <input type="number" id="printMax" min="0" max="20" style="width:90px">
+    <label>Bandeau sous la photo <small class="hint">(facultatif)</small></label>
+    <input type="text" id="printBanner" maxlength="60" placeholder="Ex : Anniversaire de Quentin">
+    <div class="mini" id="printScanMsg"></div>
+    <div class="btnrow">
+      <button class="soft" id="printTest">🖨️ Impression de test (dernière photo validée)</button>
+      <button class="soft" id="printApproveAll">✓ Tout valider</button>
+    </div>
+    <div id="printList"></div>
+    <button class="big prim" id="save3">Enregistrer les réglages</button>
+  </section>
+
   <section class="card" id="msgCard" style="grid-column:1/-1;display:none">
     <h2>💬 Messages des invités</h2>
     <div id="msgList"></div>
@@ -306,7 +330,7 @@ async function refresh() {
   if (!settingsLoaded) { fillSettings(); settingsLoaded = true; loadTracks(); }
   $('pinWarn').style.display = data.settings.pin === '1234' ? '' : 'none';
   showBackup(data.backup);
-  render(); renderMsgs();
+  render(); renderMsgs(); renderPrints();
 }
 
 function fillSettings() {
@@ -321,6 +345,9 @@ function fillSettings() {
   $('themeAuto').checked = !!s.themeAuto; $('themeAutoMinutes').value = s.themeAutoMinutes || 5; $('tav').textContent = $('themeAutoMinutes').value;
   const at = new Set(s.themeAutoList || []); document.querySelectorAll('#autoThemes input').forEach((c) => { c.checked = at.has(c.value); });
   $('keepAwake').checked = s.keepAwake !== false; $('backupDir').value = s.backupDir || '';
+  $('printEnabled').checked = !!s.printEnabled; $('printAuto').checked = !!s.printAuto; $('printMax').value = s.printMax ?? 2; $('printBanner').value = s.printBanner || '';
+  setOpts($('printerName'), [], s.printerName || ''); setOpts($('printPaper'), [], s.printPaper || '');
+  scanPrinters(true);
   $('heroEffect').value = s.heroEffect || 'mix'; $('heroEmojis').value = s.heroEmojis || '';
   $('heroExit').value = s.heroExit || 'fly'; $('heroSeconds').value = s.heroSeconds || 6; $('hsv').textContent = $('heroSeconds').value;
   $('heroBadge').value = s.heroBadge || 'funny'; $('heroBadgeText').value = s.heroBadgeText || '';
@@ -380,6 +407,7 @@ async function doSave() {
     music: $('music').checked, musicVolume: Number($('musicVolume').value), themeAuto: $('themeAuto').checked, themeAutoMinutes: Number($('themeAutoMinutes').value),
     themeAutoList: Array.from(document.querySelectorAll('#autoThemes input:checked')).map((c) => c.value),
     keepAwake: $('keepAwake').checked, backupDir: $('backupDir').value,
+    printEnabled: $('printEnabled').checked, printAuto: $('printAuto').checked, printMax: Number($('printMax').value) || 0, printBanner: $('printBanner').value, printerName: $('printerName').value, printPaper: $('printPaper').value,
     publicUrl: sel === '__custom' ? $('publicUrl').value : sel, pin: $('pin').value.trim(),
   };
   try {
@@ -389,7 +417,7 @@ async function doSave() {
     toast('Réglages enregistrés ✓'); return true;
   } catch (_) { return false; }
 }
-$('save').onclick = doSave; $('save2').onclick = doSave;
+$('save').onclick = doSave; $('save2').onclick = doSave; $('save3').onclick = doSave;
 
 function render() {
   const by = { pending: [], approved: [], rejected: [] };
@@ -440,6 +468,7 @@ $('exp').onclick = (e) => { e.preventDefault(); location.href = '/api/admin/expo
 const evs = new EventSource('/api/events');
 evs.addEventListener('photos', () => refresh().catch(() => {}));
 evs.addEventListener('messages', () => refresh().catch(() => {}));
+evs.addEventListener('prints', () => refresh().catch(() => {}));
 evs.addEventListener('react', () => { clearTimeout(window.__rt); window.__rt = setTimeout(() => refresh().catch(() => {}), 4000); });
 refresh().catch(() => {});
 
@@ -608,6 +637,48 @@ $('musicAdd').onchange = async (e) => {
   }
   loadTracks();
 };
+
+// ================= Impression =================
+function setOpts(sel, items, current) {
+  const first = sel.options[0] ? { v: sel.options[0].value, t: sel.options[0].textContent } : null;
+  sel.innerHTML = ''; if (first) { const o = document.createElement('option'); o.value = first.v; o.textContent = first.t; sel.append(o); }
+  items.forEach((it) => { const o = document.createElement('option'); o.value = it.v; o.textContent = it.t; sel.append(o); });
+  if (current && !Array.from(sel.options).some((o) => o.value === current)) { const o = document.createElement('option'); o.value = current; o.textContent = current; sel.append(o); }
+  sel.value = current || '';
+}
+async function scanPrinters(quiet) {
+  try {
+    const keepP = $('printerName').value, keepZ = $('printPaper').value;
+    const r = await api('/api/admin/printers?printer=' + encodeURIComponent(keepP));
+    setOpts($('printerName'), r.printers.map((n) => ({ v: n, t: n + (n === r.default ? ' (par défaut)' : '') })), keepP);
+    setOpts($('printPaper'), r.papers.map((z) => ({ v: z.name, t: `${z.name}  (${(z.w / 100).toFixed(1)}×${(z.h / 100).toFixed(1)} po)` })), keepZ);
+    if (!keepZ) { const ok = r.papers.find((z) => (z.w === 400 && z.h === 600) || (z.w === 600 && z.h === 400)); if (ok) $('printPaper').value = ok.name; }
+    $('printScanMsg').textContent = r.printers.length ? `${r.printers.length} imprimante(s) trouvée(s), ${r.papers.length} format(s) de papier.${r.dry ? ' (mode essai)' : ''}` : 'Aucune imprimante trouvée.';
+  } catch (e) { if (!quiet) toast(e.message || 'Détection impossible'); $('printScanMsg').textContent = 'Détection impossible ici : ' + (e.message || ''); }
+}
+$('printerScan').onclick = () => scanPrinters(false);
+$('printerName').onchange = () => { $('printPaper').value = ''; scanPrinters(true); };
+$('printTest').onclick = async () => { try { await api('/api/admin/print-test', { method: 'POST', body: '{}' }); toast('Impression de test lancée 🖨️'); refresh(); } catch (_) {} };
+$('printApproveAll').onclick = async () => { await api('/api/admin/prints/approve-all', { method: 'POST', body: '{}' }); refresh(); };
+function renderPrints() {
+  const l = $('printList'), jobs = data.prints || [];
+  l.innerHTML = '';
+  if (!jobs.length) { l.innerHTML = '<div class="empty">Aucune demande d\'impression pour l\'instant.</div>'; return; }
+  jobs.forEach((j) => {
+    const r = document.createElement('div'); r.className = 'msgrow prow';
+    const im = document.createElement('img'); im.src = j.thumb; im.alt = ''; r.append(im);
+    const tx = document.createElement('div'); tx.className = 'tx';
+    const b = document.createElement('b'); b.textContent = `${j.guest ? j.guest + ' · ' : ''}${j.name || 'Photo ' + (j.seq || '')} · ${new Date(j.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+    const st = document.createElement('span'); st.className = 'st ' + j.status; st.textContent = j.label; tx.append(b, st);
+    if (j.err) { const e = document.createElement('div'); e.className = 'mini'; e.textContent = j.err; tx.append(e); }
+    r.append(tx);
+    const add = (label, bg, act) => { const x = document.createElement('button'); x.textContent = label; x.style.background = bg; x.onclick = () => api(`/api/admin/prints/${j.id}/${act}`, { method: 'POST', body: '{}' }).then(() => refresh()); r.append(x); };
+    if (j.status === 'pending') { add('✓ Imprimer', 'var(--ok)', 'approve'); add('✗ Refuser', '#e08a1e', 'reject'); }
+    if (j.status === 'failed') add('↻ Réessayer', '#3a7bd5', 'retry');
+    if (j.status !== 'printing') add('🗑', 'var(--err)', 'delete');
+    l.append(r);
+  });
+}
 
 function renderMsgs() {
   const msgs = data.messages || [];

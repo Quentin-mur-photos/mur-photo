@@ -1,17 +1,17 @@
 {
-  "build": 11,
-  "version": "2.2",
-  "notes": "Prénom + commentaire sur la photo dans tous les thèmes ; sauvegarde en qualité d'origine, numérotée dans l'ordre d'envoi",
+  "build": 12,
+  "version": "2.3",
+  "notes": "Impression des souvenirs sur imprimante photo (10x15) : demandes des invités, validation, limite par personne, bandeau",
   "files": {
     "LISEZ-MOI.md": "6fefd3b51c27558dbc2a20d802dcd4a893bdeefb8f1ba7c1f9dba8dec47a1c4c",
-    "public/admin.html": "4deacd930b0e9a53fabce2a42793ffd84712076ed97e175687bc71920af61e53",
+    "public/admin.html": "aa3fa5bd67dee23ab60e75fb3017962d798e06dc32fdd7abf6b984b1d36b4700",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
-    "public/upload.html": "ef538ab83e99104167b18bb69c58fd73cecef3587a3cd73ce0bce64c88c2f580",
+    "public/upload.html": "14cf29f2c1d10ce56375e8300a75c51b55864bf925fe2b58ed59062d1b20ce43",
     "public/wall.html": "4a581f0be13c4ae881eb22cff912c7e6f959327b13ab185a91077848a4b1938d",
-    "server.js": "64422c3c99fe8f027abb3333825f3a65eab77ada92eefd541532261e53eebf05",
-    "tests/smoke.js": "d392e808f4120733c24a42811a00b8d483f7180f0c31a62c4394981a2f40426c",
+    "server.js": "bb88d7adef6b987e7415cb381bd132dee86f15fa47f02e55a8bc9a142bc8bcbe",
+    "tests/smoke.js": "b802706198f553ff7789ebe55ae4c2010f02324815c83ccc1476f3d14110f099",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }

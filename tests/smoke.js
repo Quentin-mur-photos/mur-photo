@@ -28,7 +28,7 @@ const admin = (m, p, body, h = {}) => req(m, p, { body, headers: h });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, MURPHOTO_PRINT_DRY: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; srv.stdout.on('data', (d) => log += d); srv.stderr.on('data', (d) => log += d);
   for (let i = 0; i < 40; i++) { try { await req('GET', '/api/info'); break; } catch (e) { await sleep(250); } }
   try {
@@ -94,6 +94,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     r = await req('GET', '/api/album.zip?c=FETE2026', { raw: true });
     check('album ZIP', r.status === 200 && r.buf.slice(0, 2).toString() === 'PK', r.status);
     await admin('POST', '/api/admin/settings', { eventCode: '' });
+
+    console.log('Impression (mode essai, sans imprimante)');
+    r = await req('POST', '/api/print', { body: { id: ph.id }, headers: { 'x-guest': 'imprimeur01' } });
+    check('impression fermee par defaut (403)', r.status === 403, r.status);
+    await admin('POST', '/api/admin/settings', { printEnabled: true, printMax: 2, printAuto: false, printBanner: 'Fete' });
+    check('config annonce l\'impression', (await req('GET', '/api/config')).json.allowPrint === true);
+    r = await req('POST', '/api/print', { body: { id: ph.id }, headers: { 'x-guest': 'imprimeur01' } });
+    check('demande creee en attente', r.status === 200 && r.json.status === 'pending' && r.json.left === 1, r.json);
+    r = await req('POST', '/api/print', { body: { id: ph.id }, headers: { 'x-guest': 'imprimeur01' } });
+    check('meme photo deja en cours (409)', r.status === 409, r.status);
+    r = await admin('GET', '/api/admin/photos');
+    const job = r.json.prints.find((j) => j.status === 'pending');
+    check('demande visible dans l\'admin', !!job, r.json.prints);
+    await admin('POST', '/api/admin/prints/' + job.id + '/approve');
+    await sleep(2600);
+    r = await admin('GET', '/api/admin/photos');
+    check('impression terminee apres validation', r.json.prints.find((j) => j.id === job.id).status === 'done', r.json.prints);
+    r = await req('GET', '/api/print-status', { headers: { 'x-guest': 'imprimeur01' } });
+    check('statut cote invite', r.json.used === 1 && r.json.max === 2, r.json);
+    await admin('POST', '/api/admin/settings', { printAuto: true });
+    r = await req('POST', '/api/print', { body: { id: ph.id }, headers: { 'x-guest': 'imprimeur01' } });
+    check('mode automatique : en file direct', r.status === 200 && ['approved', 'printing'].includes(r.json.status) && r.json.left === 0, r.json);
+    await sleep(2600);
+    r = await req('POST', '/api/print', { body: { id: ph.id }, headers: { 'x-guest': 'imprimeur01' } });
+    check('limite de tirages atteinte (429)', r.status === 429, r.status);
+    r = await admin('POST', '/api/admin/print-test');
+    check('impression de test', r.status === 200, r.json);
+    r = await admin('GET', '/api/admin/printers');
+    check('liste des imprimantes (essai)', r.status === 200 && r.json.printers.length > 0 && r.json.papers.length > 0, r.json);
+    await sleep(2600);
+    r = await admin('GET', '/api/admin/photos');
+    check('aucune impression bloquee', r.json.prints.every((j) => ['done', 'pending', 'rejected'].includes(j.status)), r.json.prints.map((j) => j.status));
+    await admin('POST', '/api/admin/settings', { printEnabled: false });
 
     console.log('Pages');
     for (const pg of ['/wall', '/admin', '/', '/qr', '/album']) check('page ' + pg, (await req('GET', pg, { raw: true })).status === 200);

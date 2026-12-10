@@ -59,17 +59,26 @@ const DEFAULTS = {
   themeAutoList: ['polaroid', 'slideshow', 'mosaic', 'party', 'dolce', 'potpourri'],
   backupDir: '',
   keepAwake: true,
+  printEnabled: false,
+  printerName: '',
+  printPaper: '',
+  printAuto: false,
+  printMax: 2,
+  printBanner: '',
 };
 
-let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [], nextSeq: 1 };
+let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [], prints: [], nextSeq: 1 };
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   state.settings = { ...DEFAULTS, ...(saved.settings || {}) };
   state.photos = Array.isArray(saved.photos) ? saved.photos : [];
   state.templates = Array.isArray(saved.templates) ? saved.templates : [];
   state.messages = Array.isArray(saved.messages) ? saved.messages : [];
+  state.prints = Array.isArray(saved.prints) ? saved.prints : [];
   state.nextSeq = Number(saved.nextSeq) || 1;
 } catch (_) { /* premier lancement */ }
+// Une impression interrompue par un arrêt du logiciel n'est pas relancée toute seule (risque de doublon)
+state.prints.forEach((j) => { if (j.status === 'printing') { j.status = 'failed'; j.err = 'Interrompue (le logiciel a été arrêté)'; } });
 // Numéro d'envoi de chaque photo (1, 2, 3…) : jamais réutilisé, même si une photo est supprimée
 {
   let mx = Math.max(0, state.nextSeq - 1, ...state.photos.map((x) => x.seq || 0));
@@ -383,6 +392,112 @@ function makeZip(files) {
 }
 
 // ---------- Réglages ----------
+
+// ---------- Impression (imprimante photo, ex. DNP DS620, papier 10x15) ----------
+const PRINT_DRY = process.env.MURPHOTO_PRINT_DRY === '1';      // essai sans imprimante
+const PS_PRINT = String.raw`param([string]$Photo,[string]$Printer,[string]$Paper,[string]$Banner)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$img = [System.Drawing.Image]::FromFile($Photo)
+try {
+  $pd = New-Object System.Drawing.Printing.PrintDocument
+  if ($Printer) { $pd.PrinterSettings.PrinterName = $Printer }
+  if (-not $pd.PrinterSettings.IsValid) { throw "Imprimante introuvable : $Printer" }
+  $sizes = @($pd.PrinterSettings.PaperSizes)
+  $ps = $sizes | Where-Object { $_.PaperName -eq $Paper } | Select-Object -First 1
+  if (-not $ps) { $ps = $sizes | Where-Object { ($_.Width -eq 400 -and $_.Height -eq 600) -or ($_.Width -eq 600 -and $_.Height -eq 400) } | Select-Object -First 1 }
+  if ($ps) { $pd.DefaultPageSettings.PaperSize = $ps }
+  $pd.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0,0,0,0)
+  $pd.OriginAtMargins = $false
+  $paperSize = $pd.DefaultPageSettings.PaperSize
+  $pd.DefaultPageSettings.Landscape = (($img.Width -gt $img.Height) -ne ($paperSize.Width -gt $paperSize.Height))
+  $pd.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+  $pd.add_PrintPage({
+    param($sender, $e)
+    $g = $e.Graphics
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+    $W = [double]$e.PageBounds.Width; $H = [double]$e.PageBounds.Height
+    $band = 0.0; if (-not [string]::IsNullOrWhiteSpace($Banner)) { $band = [Math]::Round($H * 0.07) }
+    $ah = $H - $band
+    $sc = [Math]::Max($W / $img.Width, $ah / $img.Height)
+    $sw = $W / $sc; $sh = $ah / $sc
+    $src = New-Object System.Drawing.RectangleF(([single](($img.Width - $sw) / 2)), ([single](($img.Height - $sh) / 2)), ([single]$sw), ([single]$sh))
+    $dst = New-Object System.Drawing.RectangleF(0, 0, ([single]$W), ([single]$ah))
+    $g.DrawImage($img, $dst, $src, [System.Drawing.GraphicsUnit]::Pixel)
+    if ($band -gt 0) {
+      $g.FillRectangle([System.Drawing.Brushes]::White, 0, $ah, $W, $band)
+      $font = New-Object System.Drawing.Font('Segoe UI', [single]($band * 0.42), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::World)
+      $fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'; $fmt.Trimming = 'EllipsisCharacter'
+      $rect = New-Object System.Drawing.RectangleF(0, ([single]$ah), ([single]$W), ([single]$band))
+      $g.DrawString($Banner, $font, [System.Drawing.Brushes]::Black, $rect, $fmt)
+    }
+    $e.HasMorePages = $false
+  })
+  $pd.Print()
+} finally { $img.Dispose() }
+`;
+const PS_LIST = String.raw`param([string]$Printer)
+Add-Type -AssemblyName System.Drawing
+$d = New-Object System.Drawing.Printing.PrinterSettings
+Write-Output ('DEFAULT|' + $d.PrinterName)
+foreach ($n in [System.Drawing.Printing.PrinterSettings]::InstalledPrinters) { Write-Output ('P|' + $n) }
+$t = New-Object System.Drawing.Printing.PrinterSettings
+if ($Printer) { $t.PrinterName = $Printer }
+foreach ($z in $t.PaperSizes) { Write-Output ('Z|' + $z.PaperName + '|' + $z.Width + '|' + $z.Height) }
+`;
+function writeScript(name, body) {
+  const f = path.join(DATA, name);
+  try { if (!fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== body) fs.writeFileSync(f, '﻿' + body.replace(/\r?\n/g, '\r\n'), 'utf8'); } catch (_) {}
+  return f;
+}
+function listPrinters(printer, cb) {
+  if (PRINT_DRY) return cb(null, { dry: true, default: 'Imprimante de test', printers: ['Imprimante de test', 'DNP DS620 (essai)'], papers: [{ name: '4x6 (10x15 cm)', w: 400, h: 600 }, { name: '5x7', w: 500, h: 700 }] });
+  if (process.platform !== 'win32') return cb(new Error('La liste des imprimantes n\'est disponible que sous Windows.'));
+  const script = writeScript('list-printers.ps1', PS_LIST);
+  require('child_process').execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Printer', printer || ''], { timeout: 20000, windowsHide: true }, (e, out, err) => {
+    if (e) return cb(new Error((err || e.message).toString().trim().split('\n')[0]));
+    const r = { default: '', printers: [], papers: [] };
+    String(out).split(/\r?\n/).forEach((l) => {
+      const a = l.trim().split('|');
+      if (a[0] === 'DEFAULT') r.default = a[1] || ''; else if (a[0] === 'P') r.printers.push(a[1]);
+      else if (a[0] === 'Z') r.papers.push({ name: a[1], w: Number(a[2]), h: Number(a[3]) });
+    });
+    cb(null, r);
+  });
+}
+let printBusy = false;
+const printLabel = (j) => ({ pending: 'en attente', approved: 'en file', printing: 'impression', done: 'imprimée', failed: 'échec', rejected: 'refusée' }[j.status] || j.status);
+function printNext() {
+  if (printBusy) return;
+  const job = state.prints.filter((j) => j.status === 'approved').sort((a, b) => a.ts - b.ts)[0];
+  if (!job) return;
+  const ph = state.photos.find((x) => x.id === job.photoId);
+  const done = (ok, err) => {
+    job.status = ok ? 'done' : 'failed'; job.err = ok ? '' : String(err || 'Erreur inconnue').slice(0, 240); job.end = Date.now();
+    printBusy = false; save(); broadcast('prints'); setTimeout(printNext, ok ? 1500 : 800);
+  };
+  printBusy = true; job.status = 'printing'; save(); broadcast('prints');
+  if (!ph) return done(false, 'Photo introuvable');
+  if (PRINT_DRY) return setTimeout(() => done(true), 700);
+  if (process.platform !== 'win32') return done(false, 'L\'impression n\'est disponible que sous Windows.');
+  const script = writeScript('print-photo.ps1', PS_PRINT);
+  const st = state.settings;
+  require('child_process').execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Photo', path.join(PHOTOS, ph.file), '-Printer', st.printerName || '', '-Paper', st.printPaper || '', '-Banner', st.printBanner || ''],
+    { timeout: 120000, windowsHide: true }, (e, out, err) => {
+      if (e) return done(false, (String(err).trim().split('\n')[0] || e.message));
+      done(true);
+    });
+}
+const printCount = (gid) => state.prints.filter((j) => j.guest === gid && ['pending', 'approved', 'printing', 'done'].includes(j.status)).length;
+function addPrint(photo, gid, auto) {
+  const job = { id: crypto.randomBytes(5).toString('hex'), photoId: photo.id, guest: gid, ts: Date.now(), status: auto ? 'approved' : 'pending', err: '' };
+  state.prints.push(job); if (state.prints.length > 500) state.prints.splice(0, state.prints.length - 500);
+  save(); broadcast('prints'); if (auto) printNext();
+  return job;
+}
+setTimeout(printNext, 1500);
+
 function applySettings(input) {
   const s = state.settings;
   const str = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].trim().slice(0, max); };
@@ -392,6 +507,8 @@ function applySettings(input) {
   if (THEMES.includes(input.theme)) s.theme = input.theme;
   if (Number.isFinite(input.interval)) s.interval = Math.min(30, Math.max(2, Math.round(input.interval)));
   bool('moderation'); bool('showQR'); bool('showNames'); bool('fun'); bool('allowVideo'); bool('videoSound');
+  bool('printEnabled'); bool('printAuto'); str('printerName', 120); str('printPaper', 80); str('printBanner', 60);
+  if (Number.isFinite(input.printMax)) s.printMax = Math.min(20, Math.max(0, Math.round(input.printMax)));
   bool('allowReactions'); bool('allowMessages'); bool('galleryOpen'); bool('music'); bool('themeAuto'); bool('keepAwake');
   if (typeof input.eventCode === 'string') s.eventCode = input.eventCode.replace(/[^0-9A-Za-zÀ-ÿ_-]/g, '').slice(0, 20);
   if (Number.isFinite(input.maxPerGuest)) s.maxPerGuest = Math.min(50, Math.max(0, Math.round(input.maxPerGuest)));
@@ -437,10 +554,18 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/messages') return json(res, { messages: state.messages.filter((m) => m.status === 'approved').slice(-100).map(publicMessage) });
       if (p === '/api/config') {
         const st = state.settings;
-        return json(res, { title: st.title, requiresCode: !!String(st.eventCode || '').trim(), allowVideo: !!st.allowVideo, allowReactions: !!st.allowReactions, allowMessages: !!st.allowMessages, galleryOpen: !!st.galleryOpen, maxPerGuest: st.maxPerGuest || 0 });
+        return json(res, { title: st.title, requiresCode: !!String(st.eventCode || '').trim(), allowVideo: !!st.allowVideo, allowReactions: !!st.allowReactions, allowMessages: !!st.allowMessages, galleryOpen: !!st.galleryOpen, maxPerGuest: st.maxPerGuest || 0, allowPrint: !!st.printEnabled, printMax: st.printMax || 0 });
+      }
+      if (p === '/api/print-status') {
+        const gid = guestId(req), st = state.settings;
+        return json(res, { enabled: !!st.printEnabled, max: st.printMax || 0, used: printCount(gid), jobs: state.prints.filter((j) => j.guest === gid).slice(-30).map((j) => ({ photoId: j.photoId, status: j.status, label: printLabel(j) })) });
+      }
+      if (p === '/api/admin/printers') {
+        if (!isAdmin(req, url)) return deny(req, res);
+        return listPrinters(url.searchParams.get('printer') || state.settings.printerName || '', (e, r) => json(res, e ? { error: e.message } : r, e ? 500 : 200));
       }
       if (p === '/api/gallery') {
-        if (!state.settings.allowReactions) return json(res, { error: 'Galerie fermée.' }, 403);
+        if (!state.settings.allowReactions && !state.settings.printEnabled) return json(res, { error: 'Galerie fermée.' }, 403);
         if (!guestOk(req, url)) return badCode(res);
         const list = state.photos.filter((x) => x.status === 'approved').sort((a, b) => b.ts - a.ts).slice(0, 300).map(publicPhoto);
         return json(res, { photos: list, reactions: REACTIONS });
@@ -491,7 +616,7 @@ const server = http.createServer(async (req, res) => {
         if (!isAdmin(req, url)) return deny(req, res);
         const all = state.photos.slice().sort((a, b) => b.ts - a.ts)
           .map((x) => ({ id: x.id, url: `/photos/${x.file}`, thumb: x.thumb ? `/photos/${x.thumb}` : undefined, video: x.video ? `/photos/${x.video}` : undefined, name: x.name, caption: x.caption, ts: x.ts, status: x.status, reacts: x.reacts }));
-        return json(res, { settings: state.settings, photos: all, messages: state.messages.slice().sort((a, b) => b.ts - a.ts), backup: backupStatus, info: { version: appVersion(), url: baseUrl(), guestUrl: guestUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
+        return json(res, { settings: state.settings, photos: all, messages: state.messages.slice().sort((a, b) => b.ts - a.ts), prints: state.prints.slice().sort((a, b) => b.ts - a.ts).slice(0, 80).map((j) => { const ph = state.photos.find((x) => x.id === j.photoId) || {}; return { id: j.id, status: j.status, label: printLabel(j), err: j.err, ts: j.ts, name: ph.name || '', thumb: ph.thumb ? `/photos/${ph.thumb}` : (ph.file ? `/photos/${ph.file}` : ''), seq: ph.seq, guest: j.guest === 'admin' ? 'Essai' : '' }; }), backup: backupStatus, info: { version: appVersion(), url: baseUrl(), guestUrl: guestUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
       }
 
       if (p === '/api/admin/export') {
@@ -538,6 +663,21 @@ const server = http.createServer(async (req, res) => {
         backupPhoto(photo);
         return photo;
       };
+
+      if (p === '/api/print') {
+        const st = state.settings;
+        if (!st.printEnabled) return json(res, { error: 'L\'impression n\'est pas ouverte.' }, 403);
+        if (!guestOk(req, url)) return badCode(res);
+        if (limit('pr' + clientIp(req), 20, 600000)) return json(res, { error: 'Doucement, patiente un peu.' }, 429);
+        const b = JSON.parse((await readBody(req, 2000)).toString() || '{}');
+        const ph = state.photos.find((x) => x.id === b.id && x.status === 'approved' && !x.video);
+        if (!ph) return json(res, { error: 'Photo introuvable.' }, 404);
+        const gid = guestId(req);
+        if (state.prints.some((j) => j.guest === gid && j.photoId === ph.id && ['pending', 'approved', 'printing'].includes(j.status))) return json(res, { error: 'Cette photo est déjà en cours d\'impression.' }, 409);
+        if (st.printMax && printCount(gid) >= st.printMax) return json(res, { error: `Tu as déjà demandé ${st.printMax} impression${st.printMax > 1 ? 's' : ''} : c\'est la limite.`, left: 0 }, 429);
+        const job = addPrint(ph, gid, !!st.printAuto);
+        return json(res, { ok: true, status: job.status, left: st.printMax ? Math.max(0, st.printMax - printCount(gid)) : null });
+      }
 
       if (p === '/api/react') {
         if (!state.settings.allowReactions) return json(res, { error: 'Réactions désactivées.' }, 403);
@@ -672,6 +812,30 @@ const server = http.createServer(async (req, res) => {
           return json(res, { ok: true });
         }
         if (p === '/api/admin/preview') { broadcast('preview'); return json(res, { ok: true }); }
+
+        // File d'impression
+        const pj = p.match(/^\/api\/admin\/prints\/([0-9a-f]+)\/(approve|reject|retry|delete)$/);
+        if (pj) {
+          const idx = state.prints.findIndex((x) => x.id === pj[1]);
+          if (idx < 0) return json(res, { error: 'Demande introuvable' }, 404);
+          const job = state.prints[idx];
+          if (pj[2] === 'approve' || pj[2] === 'retry') { if (job.status !== 'printing') { job.status = 'approved'; job.err = ''; } }
+          else if (pj[2] === 'reject') { if (job.status !== 'printing') job.status = 'rejected'; }
+          else if (job.status !== 'printing') state.prints.splice(idx, 1);
+          save(); broadcast('prints'); printNext();
+          return json(res, { ok: true });
+        }
+        if (p === '/api/admin/prints/approve-all') {
+          state.prints.forEach((j) => { if (j.status === 'pending') j.status = 'approved'; });
+          save(); broadcast('prints'); printNext();
+          return json(res, { ok: true });
+        }
+        if (p === '/api/admin/print-test') {
+          const ph = state.photos.filter((x) => x.status === 'approved' && !x.video).sort((a, b) => b.ts - a.ts)[0];
+          if (!ph) return json(res, { error: 'Aucune photo validée à imprimer pour l\'essai.' }, 400);
+          addPrint(ph, 'admin', true);
+          return json(res, { ok: true });
+        }
 
         if (p === '/api/admin/approve-all') {
           for (const x of state.photos) {

@@ -64,6 +64,9 @@
   #lb { position:fixed; inset:0; background:rgba(15,8,35,.94); z-index:50; display:none; flex-direction:column; align-items:center; justify-content:center; padding:14px; }
   #lb img { max-width:100%; max-height:62vh; border-radius:12px; }
   #lbX { position:absolute; top:12px; right:14px; background:rgba(255,255,255,.2); color:#fff; border:0; border-radius:50%; width:42px; height:42px; font-size:1.2rem; }
+  #lbPrint { margin-top:14px; background:linear-gradient(90deg,#ff6b9d,#7b4bff); color:#fff; border:0; border-radius:16px; padding:13px 22px; font-size:1.05rem; font-weight:800; cursor:pointer; }
+  #lbPrint:disabled { opacity:.5; }
+  #lbPMsg { color:#fff; font-weight:700; margin-top:10px; text-align:center; min-height:1.3em; max-width:90vw; }
   #lbName { color:#fff; margin:10px 0; font-weight:700; }
   #lbBar { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
   #lbBar button { background:#fff; border:0; border-radius:16px; padding:10px 14px; font-size:1.5rem; cursor:pointer; }
@@ -169,7 +172,7 @@
     <a class="link" id="albumLink" href="#" style="display:none;text-align:center;text-decoration:none;margin-top:10px">📥 Récupérer toutes les photos de la soirée</a>
   </div>
 </div>
-<div id="lb"><button id="lbX">✕</button><img id="lbImg" alt=""><div id="lbName"></div><div id="lbBar"></div></div>
+<div id="lb"><button id="lbX">✕</button><img id="lbImg" alt=""><div id="lbName"></div><div id="lbBar"></div><button id="lbPrint" type="button" style="display:none">🖨️ Imprimer cette photo</button><div id="lbPMsg"></div></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -309,10 +312,11 @@ $('mMsg').onclick = () => setMode('msg');
 function updateModes() {
   $('mFrame').style.display = TPLS.length ? '' : 'none';
   $('mVideo').style.display = allowVideo ? '' : 'none';
-  $('mGallery').style.display = cfg.allowReactions ? '' : 'none';
+  $('mGallery').style.display = (cfg.allowReactions || cfg.allowPrint) ? '' : 'none';
+  $('mGallery').textContent = cfg.allowReactions ? '❤️ Galerie' : '🖨️ Imprimer';
   $('mMsg').style.display = cfg.allowMessages ? '' : 'none';
-  $('modeBar').style.display = TPLS.length || allowVideo || cfg.allowReactions || cfg.allowMessages ? 'flex' : 'none';
-  if ((mode === 'frame' && !TPLS.length) || (mode === 'video' && !allowVideo) || (mode === 'gallery' && !cfg.allowReactions) || (mode === 'msg' && !cfg.allowMessages)) setMode('photo');
+  $('modeBar').style.display = TPLS.length || allowVideo || cfg.allowReactions || cfg.allowPrint || cfg.allowMessages ? 'flex' : 'none';
+  if ((mode === 'frame' && !TPLS.length) || (mode === 'video' && !allowVideo) || (mode === 'gallery' && !cfg.allowReactions && !cfg.allowPrint) || (mode === 'msg' && !cfg.allowMessages)) setMode('photo');
 }
 async function loadConfig() {
   try {
@@ -656,7 +660,8 @@ async function loadGallery() {
 function openLb(p) {
   lbPhoto = p; $('lbImg').src = p.url; $('lbName').textContent = (p.video ? '🎥 ' : '') + (p.name || '');
   const bar = $('lbBar'); bar.innerHTML = '';
-  GAL.reactions.forEach((e) => {
+  setupPrint(p);
+  (cfg.allowReactions ? GAL.reactions : []).forEach((e) => {
     const b = document.createElement('button'); b.innerHTML = e + '<small></small>';
     const set = () => { b.querySelector('small').textContent = (p.reacts && p.reacts[e]) || ''; }; set();
     b.onclick = async () => {
@@ -668,6 +673,32 @@ function openLb(p) {
   });
   $('lb').style.display = 'flex';
 }
+// ----- Impression de la photo (si l'impression est ouverte)
+async function setupPrint(p) {
+  const b = $('lbPrint'), m = $('lbPMsg'); m.textContent = '';
+  b.style.display = cfg.allowPrint && !p.video ? '' : 'none'; b.disabled = false;
+  if (!cfg.allowPrint || p.video) return;
+  try {
+    const st = await (await fetch('/api/print-status', { cache: 'no-store', headers: GH() })).json();
+    if (lbPhoto !== p) return;
+    const mine = (st.jobs || []).filter((j) => j.photoId === p.id).pop();
+    if (mine) m.textContent = `Ta demande : ${mine.label}.`;
+    else if (st.max) m.textContent = `Il te reste ${Math.max(0, st.max - st.used)} impression${st.max - st.used > 1 ? 's' : ''}.`;
+  } catch (_) {}
+}
+$('lbPrint').onclick = async () => {
+  const p = lbPhoto; if (!p) return;
+  const b = $('lbPrint'), m = $('lbPMsg'); b.disabled = true; m.textContent = 'Envoi de la demande…';
+  try {
+    const r = await fetch('/api/print', { method: 'POST', headers: { 'Content-Type': 'application/json', ...GH() }, body: JSON.stringify({ id: p.id }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 403 && j.code) { $('lb').style.display = 'none'; await checkCode(r, j); return; }
+    if (!r.ok) { m.textContent = j.error || 'Impossible pour le moment.'; b.disabled = r.status === 429 || r.status === 409; return; }
+    if (navigator.vibrate) navigator.vibrate(30);
+    m.textContent = (j.status === 'pending' ? 'Demande envoyée ! Ta photo sera imprimée dès validation 🖨️' : 'Impression lancée ! Va chercher ton tirage 🖨️✨') + (j.left !== null && j.left !== undefined ? ` (il te reste ${j.left} impression${j.left > 1 ? 's' : ''})` : '');
+    b.disabled = j.left === 0;
+  } catch (_) { m.textContent = 'Connexion perdue. Réessaie.'; b.disabled = false; }
+};
 $('lbX').onclick = () => { $('lb').style.display = 'none'; lbPhoto = null; };
 
 // ================= Messages =================
