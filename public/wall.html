@@ -158,6 +158,17 @@
     radial-gradient(circle at 52% 100%, #fff 0 5.5vh, transparent 5.7vh), radial-gradient(circle at 73% 100%, #f3f8ff 0 6.8vh, transparent 7vh),
     radial-gradient(circle at 92% 100%, #fff 0 5.2vh, transparent 5.4vh), linear-gradient(#fff, #e9f1fb); filter: drop-shadow(0 -.4vh .8vh rgba(0,0,0,.25)); }
   .nlgifts { position: absolute; left: 1.5vw; bottom: 3.6vh; font-size: 7.5vh; line-height: 1; letter-spacing: -.8vh; filter: drop-shadow(0 .6vh .6vh rgba(0,0,0,.35)); }
+  .nldeco { position: absolute; line-height: 1; z-index: 2; filter: drop-shadow(0 .6vh .6vh rgba(0,0,0,.35)); }
+  .nlstar { position: absolute; line-height: 1; z-index: 1; animation: nltw var(--td) ease-in-out infinite; animation-delay: var(--dl); }
+  @keyframes nltw { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+  .nlball { position: absolute; top: 0; z-index: 4; transform-origin: 50% 0; animation: dvsway var(--sw) ease-in-out infinite alternate; pointer-events: none; }
+  .nlball i { display: block; width: .25vh; margin: 0 auto; background: rgba(255,255,255,.7); height: var(--len); }
+  .nlball b { display: block; width: var(--bs); height: var(--bs); border-radius: 50%; margin: 0 auto; background: radial-gradient(circle at 32% 28%, #fff 0 8%, var(--bc) 10%, var(--bd) 100%); box-shadow: 0 .5vh 1vh rgba(0,0,0,.4); }
+  .nlball b::before { content: ""; display: block; width: 28%; height: 12%; margin: -8% auto 0; background: #e8c45a; border-radius: .3vh; position: relative; top: -6%; }
+  .nlsleigh { position: absolute; top: 2vh; left: 0; z-index: 7; font-size: 8.5vh; line-height: 1; white-space: nowrap; pointer-events: none;
+    animation: nlfly 34s linear infinite; animation-delay: var(--sd, 3s); transform: translateX(105vw); filter: drop-shadow(0 .6vh .6vh rgba(0,0,0,.35)); }
+  @keyframes nlfly { 0% { transform: translate(105vw, 0) rotate(-3deg); } 8% { transform: translate(75vw, -1vh) rotate(2deg); } 16% { transform: translate(45vw, 1vh) rotate(-3deg); }
+    24% { transform: translate(15vw, -1vh) rotate(2deg); } 32% { transform: translate(-45vw, 0) rotate(-2deg); } 100% { transform: translate(-45vw, 0); } }
   body[data-theme="noel"] .dvlabel { background: #b3202a; border-color: #f2c94c; color: #fff4c2; font-family: "Segoe Script", "Brush Script MT", Georgia, serif; font-style: normal; }
   body[data-theme="noel"] .dv { background: #fffdf8; border-top: .7vh solid #c4232d; }
   body[data-theme="noel"] .dv .n { color: #1b5e3a; }
@@ -580,7 +591,7 @@ const themes = {
       card.style.animationDelay = (-rand(0, 4)).toFixed(2) + 's';
       im.src = p.url; im.style.height = g.w.toFixed(1) + 'px'; card.append(im);
       { const t = tag(p, 'n'); if (t) card.append(t); if (p.caption) card.classList.add('hc'); }
-      card.append(div('lm', pick(['🎅', '🎄', '⭐', '🔔', '🎁', '🦌', '⛄'])));
+      card.append(div('lm', pick(['🎅🏻', '🎄', '⭐', '🔔', '🎁', '🦌', '⛄', '🤶🏻', '🍬', '❄️'])));
       el.append(div('peg'), card); stage.append(el);
       slot.el = el; slot.p = p;
     }
@@ -599,8 +610,8 @@ const themes = {
       mount() {
         const W = innerWidth, H = innerHeight;
         const bg = div('dvbg');
-        const SN = ['❄️', '❄️', '❄️', '✨', '❅', '⭐'];
-        for (let i = 0; i < 22; i++) {
+        const SN = ['❄️', '❄️', '❄️', '❅', '❆', '❄️', '✨', '⭐'];
+        for (let i = 0; i < 30; i++) {
           const l = div('lem', SN[i % SN.length]);
           l.style.cssText = `left:${rand(1, 97).toFixed(1)}%;--s:${rand(2.6, 6.5).toFixed(1)}vh;--d:${rand(10, 24).toFixed(1)}s;--dl:${(-rand(0, 24)).toFixed(1)}s;opacity:${rand(.55, .95).toFixed(2)}`;
           bg.append(l);
@@ -629,7 +640,28 @@ const themes = {
         rope.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${paths}${bulbs}</svg>`;
         const br = div('dvbr', '🌲🎄🌲');
         const label = div('dvlabel', '🎄 Joyeux Noël 🎄'), snow = div('nlsnow'), gifts = div('nlgifts', '⛄🎁🎁');
-        stage.append(bg, snow, rope, br, label, gifts);
+        // étoiles qui scintillent dans le ciel
+        const sky = div('dvbg'); sky.style.pointerEvents = 'none';
+        for (let i = 0; i < 16; i++) {
+          const st = div('nlstar', pick(['⭐', '✨', '🌟', '✨']));
+          st.style.cssText = `left:${rand(2, 96).toFixed(1)}%;top:${rand(1, 60).toFixed(1)}%;font-size:${rand(1.8, 3.6).toFixed(1)}vh;--td:${rand(1.6, 4).toFixed(1)}s;--dl:${(-rand(0, 4)).toFixed(1)}s`;
+          sky.append(st);
+        }
+        // boules de Noël suspendues en haut
+        const balls = div('dvbg'); balls.style.pointerEvents = 'none';
+        const BC = [['#ff4b4b', '#8e0f18'], ['#ffd23d', '#a87400'], ['#4fc3ff', '#0b5a8a'], ['#c77dff', '#5a1a8c'], ['#7dff9b', '#14753a']];
+        for (let i = 0; i < 9; i++) {
+          const [c1, c2] = BC[i % BC.length], b = div('nlball');
+          b.style.cssText = `left:${(5 + i * 10.5 + rand(-2, 2)).toFixed(1)}%;--len:${rand(2, 7).toFixed(1)}vh;--bs:${rand(3.4, 5.4).toFixed(1)}vh;--bc:${c1};--bd:${c2};--sw:${rand(2.4, 4.2).toFixed(1)}s;animation-delay:${(-rand(0, 4)).toFixed(1)}s`;
+          b.innerHTML = '<i></i><b></b>'; balls.append(b);
+        }
+        // décor en bas : Père Noël, Mère Noël, rennes, sapins, bonhomme de neige
+        const deco = [['🎄', 20, 4.5, 13], ['⛄', 31, 4.2, 9], ['🦌', 62.5, 4, 9.5], ['🎅🏻', 67.5, 4, 10], ['🤶🏻', 73, 4, 10], ['🍬', 3, 11.5, 5], ['🔔', 14, 13, 5]];
+        const decoEls = deco.map(([e, x, y, s]) => { const d = div('nldeco', e); d.style.cssText = `left:${x}%;bottom:${y}vh;font-size:${s}vh`; return d; });
+        // traîneau du Père Noël qui traverse le ciel de temps en temps
+        const sl = div('nlsleigh', '🦌🦌🛷🎅🏻');
+        sl.style.setProperty('--sd', '4s');
+        stage.append(bg, sky, snow, ...decoEls, rope, balls, br, label, gifts, sl);
         slots = ORDER.map(([li, ti]) => ({ li, ti, el: null, p: null }));
         shuffle(photos).slice(0, 6).forEach((p, i) => fill(slots[i], p, i * .35));
         // motif de la guirlande : variée (change toute seule), scintillement, chenillard, respiration ou fixe
