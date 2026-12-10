@@ -158,6 +158,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('fond : plus servi apres retrait', r.status === 404, r.status);
     await admin('POST', '/api/admin/settings', { theme: 'dolce' });
 
+    console.log('Remise a zero');
+    await admin('POST', '/api/admin/settings', { title: 'Soiree test', subtitle: 'Sous-titre' });
+    let before = await admin('GET', '/api/admin/photos');
+    const nb = before.json.photos.length;
+    r = await admin('POST', '/api/admin/reset', { title: true });
+    check('reset titre : ok', r.status === 200, r.status);
+    let after = await admin('GET', '/api/admin/photos');
+    check('reset titre : titre et sous-titre vides, photos gardees', after.json.settings.title === '' && after.json.settings.subtitle === '' && after.json.photos.length === nb && nb > 0, [after.json.settings.title, nb, after.json.photos.length]);
+    const seqBefore = Math.max(...after.json.photos.map((x) => x.seq || 0));
+    r = await admin('POST', '/api/admin/reset', { photos: true, messages: true });
+    after = await admin('GET', '/api/admin/photos');
+    check('reset photos : plus aucune photo ni message ni impression', after.json.photos.length === 0 && after.json.messages.length === 0 && after.json.prints.length === 0, [after.json.photos.length, after.json.messages.length, after.json.prints.length]);
+    check('reset photos : fichiers supprimes', fs.readdirSync(path.join(DATA, 'photos')).length === 0, fs.readdirSync(path.join(DATA, 'photos')));
+    r = await req('GET', '/api/photos');
+    check('reset : le mur ne recoit plus rien', r.json.photos.length === 0, r.json.photos.length);
+
     console.log('Securite administration');
     const remote = { 'x-forwarded-for': '203.0.113.9' };
     r = await admin('GET', '/api/admin/photos', undefined, { ...remote, 'x-pin': '1234' });

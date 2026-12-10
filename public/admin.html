@@ -247,6 +247,13 @@
     <div class="mini" id="backupSt"></div>
 
     <button class="big prim" id="save2">Enregistrer les réglages</button>
+
+    <h2 style="margin-top:16px">♻️ Remise à zéro</h2>
+    <div class="mini">Pour repartir à neuf avant un nouvel événement. Le dossier de sauvegarde n'est jamais touché.</div>
+    <div class="row"><span>Titre et sous-titre du mur</span><span class="sw"><input type="checkbox" id="rzTitle" checked><i></i></span></div>
+    <div class="row"><span>Toutes les photos et vidéos</span><span class="sw"><input type="checkbox" id="rzPhotos" checked><i></i></span></div>
+    <div class="row"><span>Messages des invités</span><span class="sw"><input type="checkbox" id="rzMsgs" checked><i></i></span></div>
+    <button class="big" id="resetAll" style="background:#c0392b;color:#fff">♻️ Réinitialiser</button>
   </section>
 
   <section class="card" id="printCard" style="grid-column:1/-1">
@@ -380,6 +387,17 @@ function fillSettings() {
 const markTheme = () => document.querySelectorAll('#themes button').forEach((b) => b.classList.toggle('on', b.dataset.t === theme));
 $('themes').onclick = (e) => { const b = e.target.closest('button'); if (b) { theme = b.dataset.t; markTheme(); } };
 $('interval').oninput = () => { $('ivl').textContent = $('interval').value; };
+$('resetAll').onclick = async () => {
+  const t = $('rzTitle').checked, p = $('rzPhotos').checked, m = $('rzMsgs').checked;
+  if (!t && !p && !m) return toast('Coche au moins un élément');
+  const what = [t && 'le titre', p && 'toutes les photos et vidéos', m && 'les messages'].filter(Boolean).join(', ');
+  if (!confirm('Effacer ' + what + ' ?\nCette action est définitive (le dossier de sauvegarde reste intact).')) return;
+  try {
+    await api('/api/admin/reset', { method: 'POST', body: JSON.stringify({ title: t, photos: p, messages: m }) });
+    if (t) { $('title').value = ''; $('subtitle').value = ''; }
+    toast('Remise à zéro effectuée'); refresh();
+  } catch (err) { if (err.message !== 'PIN') toast('Échec : ' + err.message); }
+};
 $('qrSize').oninput = () => { $('qrsz').textContent = $('qrSize').value; };
 
 // ----- animation d'arrivée -----

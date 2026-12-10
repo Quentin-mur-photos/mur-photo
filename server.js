@@ -867,6 +867,19 @@ const server = http.createServer(async (req, res) => {
           return json(res, { ok: true });
         }
 
+        // Remise à zéro : titre/sous-titre, photos et vidéos, messages des invités (la sauvegarde n'est pas touchée)
+        if (p === '/api/admin/reset') {
+          const b = JSON.parse((await readBody(req, 4096)).toString() || '{}');
+          if (b.title) { state.settings.title = ''; state.settings.subtitle = ''; }
+          if (b.photos) {
+            state.photos.forEach(removePhotoFiles);
+            state.photos = []; state.prints = [];
+            broadcast('photos'); broadcast('prints');
+          }
+          if (b.messages) { state.messages = []; broadcast('messages'); }
+          save(); broadcast('settings');
+          return json(res, { ok: true });
+        }
         if (p === '/api/admin/approve-all') {
           for (const x of state.photos) {
             if (x.status === 'pending') { x.status = 'approved'; broadcast('new', publicPhoto(x)); }
