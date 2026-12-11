@@ -35,6 +35,7 @@ const DEFAULTS = {
   moderation: true,
   showQR: true,
   qrSize: 100,
+  fxQuality: 'normal',
   qrShowUrl: true,
   showNames: true,
   fun: true,
@@ -557,6 +558,7 @@ function applySettings(input) {
   const oneOf = (k, list) => { if (list.includes(input[k])) s[k] = input[k]; };
   const emo = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].replace(/[\u0000-\u001f<>"'&\\]/g, '').trim().slice(0, max); };
   oneOf('garland', ['mix', 'twinkle', 'chase', 'fade', 'steady']);
+  oneOf('fxQuality', ['high', 'normal', 'low']);
   oneOf('heroEffect', ['mix', 'confetti', 'emoji', 'rain', 'hearts', 'snow', 'fireworks', 'none']);
   oneOf('heroExit', ['fly', 'fade', 'shrink', 'spin', 'drop', 'up', 'random']);
   oneOf('heroBadge', ['funny', 'simple', 'custom', 'none']);
