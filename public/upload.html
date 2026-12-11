@@ -38,6 +38,7 @@
   .modes { display:none; gap:8px; margin-top:18px; flex-wrap:wrap; }
   .modes button { flex:1 1 30%; padding:12px 6px; border:2px solid #e6e1f2; background:#faf9fd; border-radius:14px; font-weight:800; font-size:.95rem; color:var(--ink); cursor:pointer; }
   .modes button.on { border-color: var(--bg2); background:#efe9ff; color: var(--bg2); }
+  #fTexts label { margin-top:10px; font-size:.85rem; }
   .tpls { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
   .tpls button { border:3px solid #e6e1f2; background:#faf9fd; border-radius:16px; padding:8px; cursor:pointer; font-weight:700; color:var(--ink); font-size:.85rem; }
   .tpls button:active { border-color: var(--bg2); }
@@ -181,6 +182,7 @@
         <label style="margin-top:18px" id="fTitle">Ton cadre</label>
         <canvas id="fcv"></canvas>
         <div class="fhint" id="fhint"></div>
+        <div id="fTexts"></div>
         <button class="link" id="fBack">← Choisir un autre cadre</button>
         <button class="send" id="fSend" style="margin-top:6px" disabled>Envoyer sur le mur</button>
       </div>
@@ -467,7 +469,9 @@ $('dDone').onclick = async () => {
 window.addEventListener('resize', () => { if (decor.open && decor.bmp) { decorFit(); decorDraw(); } });
 
 // ================= Cadres =================
-let TPLS = [], curT = null, tImg = null, slots = [], activeSlot = -1, mode = 'photo';
+let TPLS = [], curT = null, tImg = null, slots = [], ftexts = [], activeSlot = -1, mode = 'photo';
+const FFONTS = { script: '"Segoe Script","Ink Free","Snell Roundhand","Brush Script MT","Lucida Handwriting","Apple Chancery",cursive', serif: 'Georgia,"Times New Roman",serif', sans: 'system-ui,"Segoe UI",Roboto,Arial,sans-serif', fun: '"Chalkboard SE","Marker Felt","Comic Sans MS","Comic Neue",cursive' };
+const todayFr = () => { try { return new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return ''; } };
 let allowVideo = false, cfg = {};
 function setMode(m) {
   if (mode === 'video' && m !== 'video') stopLive();
@@ -526,6 +530,15 @@ async function pickTemplate(t) {
   if (!im.naturalWidth) { setMsg('Impossible de charger ce cadre.', 'err'); return; }
   curT = t; tImg = im; setMsg('');
   slots = t.slots.map((q) => ({ ...q, src: null, fx: .5, fy: .5 }));
+  ftexts = (t.texts || []).map((q) => ({ ...q, value: q.text || (q.kind === 'name' ? $('name').value.trim() : q.kind === 'date' ? todayFr() : '') }));
+  const tb = $('fTexts'); tb.innerHTML = '';
+  ftexts.forEach((z) => {
+    if (!z.edit) return;
+    const l = document.createElement('label'), i = document.createElement('input');
+    l.textContent = z.label; i.type = 'text'; i.maxLength = 60; i.value = z.value; i.placeholder = z.label; i.autocomplete = 'off';
+    i.oninput = () => { z.value = i.value; render(true); };
+    tb.append(l, i);
+  });
   $('tplPick').style.display = 'none'; $('composer').style.display = ''; $('fTitle').textContent = t.name;
   render(true); updateFrameUi();
 }
@@ -550,11 +563,26 @@ function render(preview, cv, W) {
     else if (preview !== false) { c.fillStyle = '#e8e0ff'; c.fillRect(d.x, d.y, d.w, d.h); }
   });
   if (curT.overlay) c.drawImage(tImg, 0, 0, W, H);
+  drawFTexts(c, W, H, preview !== false);
   if (preview !== false) slots.forEach((s, i) => {
     if (s.src) return;
     const d = dims(s, W, H), r = Math.min(d.w, d.h) * .18;
     c.fillStyle = '#7b4bff'; c.beginPath(); c.arc(d.x + d.w / 2, d.y + d.h / 2, r, 0, 6.283); c.fill();
     c.fillStyle = '#fff'; c.font = `bold ${r * 1.6}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('+', d.x + d.w / 2, d.y + d.h / 2 + r * .08);
+  });
+}
+// textes du cadre (titre, prénom, date…) : la taille s'adapte à la zone
+function drawFTexts(c, W, H, preview) {
+  ftexts.forEach((z) => {
+    let v = (z.value || '').trim(), ph = false;
+    if (!v) { if (!preview || !z.edit) return; v = z.label; ph = true; }
+    const x = z.x * W, y = z.y * H, w = z.w * W, h = z.h * H, wt = z.font === 'script' ? '400' : '700';
+    let fs = h * .9; c.font = `${wt} ${fs}px ${FFONTS[z.font] || FFONTS.sans}`;
+    const mw = c.measureText(v).width; if (mw > w * .96) { fs *= w * .96 / mw; c.font = `${wt} ${fs}px ${FFONTS[z.font] || FFONTS.sans}`; }
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; if (ph) c.globalAlpha = .5;
+    if (z.stroke) { c.lineJoin = 'round'; c.lineWidth = fs * .14; c.strokeStyle = z.stroke; c.strokeText(v, x + w / 2, y + h / 2); }
+    c.fillStyle = z.color || '#fff'; c.fillText(v, x + w / 2, y + h / 2);
+    c.restore();
   });
 }
 function updateFrameUi() {

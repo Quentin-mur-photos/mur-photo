@@ -266,7 +266,7 @@ function limit(key, max, winMs) {
 }
 
 function publicTemplate(t) {
-  return { id: t.id, name: t.name, url: `/templates/${t.file}`, w: t.w, h: t.h, overlay: !!t.overlay, slots: t.slots };
+  return { id: t.id, name: t.name, url: `/templates/${t.file}`, w: t.w, h: t.h, overlay: !!t.overlay, slots: t.slots, texts: t.texts || [] };
 }
 
 function applyTemplate(t, input) {
@@ -280,6 +280,30 @@ function applyTemplate(t, input) {
       return { x: +x.toFixed(4), y: +y.toFixed(4), w: +num(q && q.w, .03, 1 - x).toFixed(4), h: +num(q && q.h, .03, 1 - y).toFixed(4) };
     }).filter((q) => q.w >= .03 && q.h >= .03);
   }
+  if (Array.isArray(input.texts)) t.texts = cleanTexts(input.texts);
+}
+
+// Zones de texte d'un cadre (titre, prénom, date…) : position en fractions, texte par défaut, police, couleur
+function cleanTexts(arr) {
+  const num = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+  const color = (c, d) => (/^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c).toLowerCase() : d);
+  return arr.slice(0, 4).map((q) => {
+    const x = num(q && q.x, 0, 1), y = num(q && q.y, 0, 1);
+    return {
+      x: +x.toFixed(4), y: +y.toFixed(4), w: +num(q && q.w, .05, 1 - x).toFixed(4), h: +num(q && q.h, .02, 1 - y).toFixed(4),
+      text: cleanText(q && q.text, 60), label: cleanText(q && q.label, 30) || 'Texte',
+      kind: ['text', 'name', 'date'].includes(q && q.kind) ? q.kind : 'text',
+      font: ['script', 'serif', 'sans', 'fun'].includes(q && q.font) ? q.font : 'sans',
+      color: color(q && q.color, '#ffffff'), stroke: q && q.stroke ? color(q.stroke, '') : '',
+      edit: !(q && q.edit === false),
+    };
+  }).filter((q) => q.w >= .05 && q.h >= .02);
+}
+
+// Cadres fournis avec le logiciel (dossier frames/ : un par thème)
+const FRAMES_DIR = path.join(__dirname, 'frames');
+function bundledFrames() {
+  try { return JSON.parse(fs.readFileSync(path.join(FRAMES_DIR, 'index.json'), 'utf8')); } catch (_) { return []; }
 }
 
 function approvedPhotos() {
@@ -605,6 +629,11 @@ const server = http.createServer(async (req, res) => {
         return sendFile(res, path.join(TPL, path.basename(p)), { 'Cache-Control': 'public, max-age=31536000, immutable' });
       }
       if (p === '/api/templates') return json(res, { templates: state.templates.filter((t) => t.slots.length && t.w).map(publicTemplate) });
+      if (p === '/api/admin/frames') {
+        if (!isAdmin(req, url)) return deny(req, res);
+        const have = new Set(state.templates.map((t) => t.key).filter(Boolean));
+        return json(res, { frames: bundledFrames().map((f) => ({ key: f.key, name: f.name, installed: have.has(f.key) })) });
+      }
       if (p === '/api/admin/templates') {
         if (!isAdmin(req, url)) return deny(req, res);
         return json(res, { templates: state.templates.map(publicTemplate) });
@@ -774,11 +803,27 @@ const server = http.createServer(async (req, res) => {
           applySettings(body);
           return json(res, { ok: true, settings: state.settings, backup: backupStatus });
         }
+        if (p === '/api/admin/frames/install') { // ajoute les cadres fournis qui ne sont pas déjà là
+          const have = new Set(state.templates.map((t) => t.key).filter(Boolean));
+          let n = 0;
+          for (const f of bundledFrames()) {
+            if (have.has(f.key) || state.templates.length >= 30) continue;
+            const src = path.join(FRAMES_DIR, path.basename(String(f.file)));
+            if (!fs.existsSync(src)) continue;
+            const id = crypto.randomBytes(5).toString('hex'), file = id + '.png';
+            fs.copyFileSync(src, path.join(TPL, file));
+            const t = { id, file, key: f.key, name: cleanText(f.name, 40) || 'Cadre', w: f.w, h: f.h, overlay: true, slots: [], texts: [] };
+            applyTemplate(t, { slots: f.slots, texts: f.texts });
+            state.templates.push(t); n++;
+          }
+          save(); broadcast('templates');
+          return json(res, { ok: true, added: n, total: bundledFrames().length });
+        }
         if (p === '/api/admin/templates') { // ajout d'un cadre (image brute)
           const buf = await readBody(req, 10 * 1024 * 1024);
           const ext = detectType(buf);
           if (!ext) return json(res, { error: 'Format non supporté (PNG, JPEG ou WebP).' }, 415);
-          if (state.templates.length >= 12) return json(res, { error: '12 cadres maximum : supprime-en un d\'abord.' }, 400);
+          if (state.templates.length >= 30) return json(res, { error: '30 cadres maximum : supprime-en un d\'abord.' }, 400);
           const id = crypto.randomBytes(5).toString('hex'), file = id + ext;
           fs.writeFileSync(path.join(TPL, file), buf);
           const t = { id, file, name: cleanText(req.headers['x-name'], 40) || 'Cadre', w: 0, h: 0, overlay: false, slots: [] };

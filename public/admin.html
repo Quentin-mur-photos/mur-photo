@@ -295,7 +295,9 @@
   <section class="card" id="tplCard" style="grid-column:1/-1">
     <h2>🖼️ Cadres photo (templates)</h2>
     <div class="mini" style="margin-top:-6px;margin-bottom:10px">Ajoute des cadres : les invités en choisissent un sur leur téléphone, y placent 2 ou 3 photos, et le résultat arrive sur le mur. Idéal : une image <b>PNG avec des trous transparents</b> (les zones sont alors détectées toutes seules). Une image normale marche aussi : tu dessines les zones à la main.</div>
-    <label class="big soft" for="tplAdd" style="display:block;text-align:center;cursor:pointer;margin-top:0">➕ Ajouter un cadre</label>
+    <button class="big prim" id="frInstall" type="button" style="margin-top:0">📦 Installer les cadres des thèmes</button>
+    <div class="mini" id="frInfo" style="margin-bottom:10px"></div>
+    <label class="big soft" for="tplAdd" style="display:block;text-align:center;cursor:pointer;margin-top:0">➕ Ajouter mon propre cadre</label>
     <input type="file" id="tplAdd" accept="image/png,image/jpeg,image/webp" style="display:none">
     <div class="tplgrid" id="tplList"></div>
   </section>
@@ -306,7 +308,18 @@
   <label>Nom du cadre</label>
   <input type="text" id="tplName" maxlength="40">
   <canvas id="tplCv"></canvas>
-  <div class="mini">Les <b>zones</b> sont les emplacements où l'invité posera une photo (2 ou 3 conseillées). <b>Fais glisser</b> sur l'image pour dessiner une zone, <b>touche</b> une zone pour la sélectionner.</div>
+  <div class="mini">Les <b>zones</b> sont les emplacements où l'invité posera une photo (2 ou 3 conseillées). <b>Fais glisser</b> sur l'image pour dessiner une zone, <b>touche</b> une zone pour la sélectionner. Onglet <b>Zones de texte</b> : tu ajoutes de la même façon un titre, un prénom ou une date (police, couleur, texte modifiable ou non par l'invité).</div>
+  <div class="catbar" id="tplModes" style="margin-bottom:6px"><button type="button" id="tplModeP" class="on">📷 Zones photo</button><button type="button" id="tplModeT">🔤 Zones de texte</button></div>
+  <div id="tplTxt" style="display:none;background:#faf9fd;border:2px solid #e6e1f2;border-radius:12px;padding:10px;margin:8px 0">
+    <div class="mini" style="margin:0 0 6px">Zone de texte choisie : l'invité (ou toi) y écrit un titre, un prénom, une date…</div>
+    <label>Nom du champ <small class="hint">(montré à l'invité)</small></label><input type="text" id="txLabel" maxlength="30">
+    <label>Texte par défaut <small class="hint">(laisse vide pour un champ à remplir)</small></label><input type="text" id="txText" maxlength="60">
+    <div class="row"><span>Type</span><select id="txKind"><option value="text">Texte libre</option><option value="name">Prénom de l'invité</option><option value="date">Date (du jour par défaut)</option></select></div>
+    <div class="row"><span>Police</span><select id="txFont"><option value="script">Écriture manuscrite</option><option value="serif">Élégante (serif)</option><option value="sans">Simple (sans serif)</option><option value="fun">Rigolote</option></select></div>
+    <div class="row"><span>Couleur du texte</span><input type="color" id="txColor"></div>
+    <div class="row"><span>Contour</span><span><input type="checkbox" id="txStrokeOn"> <input type="color" id="txStroke"></span></div>
+    <label class="chk"><input type="checkbox" id="txEdit"> L'invité peut modifier ce texte</label>
+  </div>
   <div class="btnrow">
     <button id="tplDetect">🔍 Détecter les zones transparentes</button>
     <button id="tplDelSlot">🗑 Supprimer la zone choisie</button>
@@ -550,14 +563,23 @@ refresh().catch(() => {});
 
 // ================= Cadres photo (templates) =================
 let tpls = [];
-async function loadTpls() { tpls = (await api('/api/admin/templates')).templates || []; renderTpls(); }
+async function loadTpls() {
+  tpls = (await api('/api/admin/templates')).templates || []; renderTpls();
+  try { const f = (await api('/api/admin/frames')).frames || []; const miss = f.filter((x) => !x.installed).length;
+    $('frInfo').textContent = f.length ? (miss ? `${f.length} cadres fournis (un par thème) : ${miss} pas encore installé${miss > 1 ? 's' : ''}.` : `Les ${f.length} cadres fournis sont installés.`) : '';
+    $('frInstall').style.display = f.length ? '' : 'none'; $('frInstall').disabled = !miss; } catch (_) {}
+}
+$('frInstall').onclick = async () => {
+  try { const r = await api('/api/admin/frames/install', { method: 'POST', body: '{}' }); toast(r.added ? `${r.added} cadre${r.added > 1 ? 's' : ''} ajouté${r.added > 1 ? 's' : ''} ✓` : 'Rien à ajouter'); loadTpls(); }
+  catch (err) { toast('Échec : ' + (err.message || '')); }
+};
 function renderTpls() {
   const box = $('tplList'); box.innerHTML = '';
   if (!tpls.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Aucun cadre pour l\'instant.</div>'; return; }
   tpls.forEach((t) => {
     const d = document.createElement('div'); d.className = 'tpl';
     const ok = t.slots.length > 0;
-    d.innerHTML = `<div class="im"><img alt=""></div><div class="meta"><b></b><span class="${ok ? '' : 'warn'}">${ok ? t.slots.length + ' zone' + (t.slots.length > 1 ? 's' : '') + ' photo' : '⚠️ aucune zone : invisible pour les invités'}</span></div>
+    d.innerHTML = `<div class="im"><img alt=""></div><div class="meta"><b></b><span class="${ok ? '' : 'warn'}">${ok ? t.slots.length + ' zone' + (t.slots.length > 1 ? 's' : '') + ' photo' + ((t.texts || []).length ? ' · ' + t.texts.length + ' texte' + (t.texts.length > 1 ? 's' : '') : '') : '⚠️ aucune zone : invisible pour les invités'}</span></div>
       <div class="acts"><button class="ed">✏️ Modifier</button><button class="del">🗑</button></div>`;
     d.querySelector('img').src = t.url; d.querySelector('b').textContent = t.name;
     d.querySelector('.ed').onclick = () => openEditor(t);
@@ -619,26 +641,55 @@ $('tplAdd').onchange = async (e) => {
 
 // ----- éditeur de zones -----
 let ed = null; const cvE = $('tplCv');
+const TFONTS = { script: '"Segoe Script","Ink Free","Brush Script MT",cursive', serif: 'Georgia,serif', sans: 'system-ui,Arial,sans-serif', fun: '"Comic Sans MS","Chalkboard SE",cursive' };
+const act = () => (ed.mode === 't' ? ed.texts : ed.slots);
+const newText = () => ({ text: '', label: 'Texte', kind: 'text', font: 'sans', color: '#ffffff', stroke: '', edit: true });
 function drawEd() {
   const c = cvE.getContext('2d'), W = cvE.width, H = cvE.height;
   const q = 16; for (let y = 0; y < H; y += q) for (let x = 0; x < W; x += q) { c.fillStyle = ((x / q + y / q) & 1) ? '#fff' : '#e9e5f4'; c.fillRect(x, y, q, q); }
   c.drawImage(ed.img, 0, 0, W, H);
-  const rects = ed.slots.concat(ed.tmp ? [ed.tmp] : []);
-  rects.forEach((s, i) => {
-    const sel = i === ed.sel, x = s.x * W, y = s.y * H, w = s.w * W, h = s.h * H;
-    c.fillStyle = sel ? 'rgba(255,45,149,.38)' : 'rgba(123,75,255,.28)'; c.fillRect(x, y, w, h);
-    c.lineWidth = sel ? 4 : 2.5; c.strokeStyle = sel ? '#ff2d95' : '#7b4bff'; c.strokeRect(x, y, w, h);
-    c.fillStyle = '#fff'; c.strokeStyle = '#241b3a'; c.lineWidth = 4; c.font = 'bold 22px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.strokeText(String(i + 1), x + w / 2, y + h / 2); c.fillText(String(i + 1), x + w / 2, y + h / 2);
+  const isT = ed.mode === 't';
+  const draw = (list, kind, colSel, colNorm, fillSel, fillNorm, tmp) => list.concat(tmp ? [tmp] : []).forEach((s, i) => {
+    const sel = (kind === 't') === isT && i === ed.sel, x = s.x * W, y = s.y * H, w = s.w * W, h = s.h * H;
+    c.fillStyle = sel ? fillSel : fillNorm; c.fillRect(x, y, w, h);
+    c.lineWidth = sel ? 4 : 2.5; c.strokeStyle = sel ? colSel : colNorm; c.strokeRect(x, y, w, h);
+    if (kind === 't' && s.label) {
+      const v = (s.text || s.label); let fs = h * .8; c.font = `bold ${fs}px ${TFONTS[s.font] || TFONTS.sans}`;
+      const mw = c.measureText(v).width; if (mw > w * .95) { fs *= w * .95 / mw; c.font = `bold ${fs}px ${TFONTS[s.font] || TFONTS.sans}`; }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (s.stroke) { c.lineWidth = fs * .14; c.strokeStyle = s.stroke; c.strokeText(v, x + w / 2, y + h / 2); }
+      c.fillStyle = s.color || '#fff'; c.fillText(v, x + w / 2, y + h / 2);
+    } else {
+      c.fillStyle = '#fff'; c.strokeStyle = '#241b3a'; c.lineWidth = 4; c.font = 'bold 22px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.strokeText(String(i + 1), x + w / 2, y + h / 2); c.fillText(String(i + 1), x + w / 2, y + h / 2);
+    }
   });
-  $('tplInfo').textContent = ed.slots.length ? `${ed.slots.length} zone${ed.slots.length > 1 ? 's' : ''} photo.` : 'Aucune zone : dessine au moins un rectangle.';
+  draw(ed.slots, 'p', '#ff2d95', '#7b4bff', 'rgba(255,45,149,.38)', 'rgba(123,75,255,.28)', !isT ? ed.tmp : null);
+  draw(ed.texts, 't', '#ff2d95', '#e08a00', 'rgba(255,45,149,.25)', 'rgba(255,170,0,.22)', isT ? ed.tmp : null);
+  $('tplInfo').textContent = `${ed.slots.length} zone${ed.slots.length > 1 ? 's' : ''} photo` + (ed.slots.length ? '' : ' (dessine au moins un rectangle)') + ` · ${ed.texts.length} zone${ed.texts.length > 1 ? 's' : ''} de texte.`;
+  const t = isT && ed.sel >= 0 ? ed.texts[ed.sel] : null;
+  $('tplTxt').style.display = t ? '' : 'none';
+  if (t && ed.txShown !== t) { ed.txShown = t;
+    $('txLabel').value = t.label; $('txText').value = t.text; $('txKind').value = t.kind; $('txFont').value = t.font;
+    $('txColor').value = t.color || '#ffffff'; $('txStrokeOn').checked = !!t.stroke; $('txStroke').value = t.stroke || '#000000'; $('txEdit').checked = t.edit !== false;
+  }
 }
+const txSet = () => { const t = ed && ed.mode === 't' && ed.sel >= 0 ? ed.texts[ed.sel] : null; if (!t) return;
+  t.label = $('txLabel').value || 'Texte'; t.text = $('txText').value; t.kind = $('txKind').value; t.font = $('txFont').value; t.color = $('txColor').value;
+  t.stroke = $('txStrokeOn').checked ? $('txStroke').value : ''; t.edit = $('txEdit').checked; drawEd(); };
+['txLabel', 'txText', 'txKind', 'txFont', 'txColor', 'txStrokeOn', 'txStroke', 'txEdit'].forEach((id) => { $(id).addEventListener('input', txSet); $(id).addEventListener('change', txSet); });
+function setEdMode(m) {
+  if (!ed) return; ed.mode = m; ed.sel = -1; ed.txShown = null;
+  $('tplModeP').classList.toggle('on', m === 'p'); $('tplModeT').classList.toggle('on', m === 't'); drawEd();
+}
+$('tplModeP').onclick = () => setEdMode('p'); $('tplModeT').onclick = () => setEdMode('t');
 async function openEditor(t) {
   const img = await loadImg(t.url + '?v=' + Date.now());
   const maxW = Math.min(700, innerWidth - 70), maxH = innerHeight * .55, k = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
   cvE.width = Math.round(img.naturalWidth * k); cvE.height = Math.round(img.naturalHeight * k);
-  ed = { t, img, slots: t.slots.map((q) => ({ ...q })), sel: -1, tmp: null };
+  ed = { t, img, slots: t.slots.map((q) => ({ ...q })), texts: (t.texts || []).map((q) => ({ ...q })), sel: -1, tmp: null, mode: 'p', txShown: null };
   $('tplName').value = t.name; $('tplOver').checked = !!t.overlay;
+  $('tplModeP').classList.add('on'); $('tplModeT').classList.remove('on');
   $('tplEd').style.display = 'flex'; drawEd();
 }
 const edPos = (e) => { const r = cvE.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; };
@@ -646,28 +697,30 @@ let edDrag = null;
 cvE.addEventListener('pointerdown', (e) => { if (!ed) return; edDrag = { a: edPos(e) }; cvE.setPointerCapture(e.pointerId); e.preventDefault(); });
 cvE.addEventListener('pointermove', (e) => {
   if (!edDrag) return; const b = edPos(e), a = edDrag.a;
-  if (Math.hypot(b.x - a.x, b.y - a.y) > .02) { edDrag.moved = true; ed.tmp = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }; ed.sel = ed.slots.length; drawEd(); }
+  if (Math.hypot(b.x - a.x, b.y - a.y) > .02) { edDrag.moved = true; ed.tmp = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }; ed.sel = act().length; drawEd(); }
 });
 cvE.addEventListener('pointerup', (e) => {
-  if (!edDrag) return; const a = edDrag.a;
-  if (edDrag.moved && ed.tmp && ed.tmp.w > .04 && ed.tmp.h > .04) {
-    if (ed.slots.length >= 6) toast('6 zones maximum'); else { ed.slots.push({ x: +ed.tmp.x.toFixed(4), y: +ed.tmp.y.toFixed(4), w: +ed.tmp.w.toFixed(4), h: +ed.tmp.h.toFixed(4) }); ed.sel = ed.slots.length - 1; }
+  if (!edDrag) return; const a = edDrag.a, L = act(), isT = ed.mode === 't';
+  if (edDrag.moved && ed.tmp && ed.tmp.w > (isT ? .05 : .04) && ed.tmp.h > (isT ? .02 : .04)) {
+    if (L.length >= (isT ? 4 : 6)) toast(isT ? '4 zones de texte maximum' : '6 zones maximum');
+    else { const r = { x: +ed.tmp.x.toFixed(4), y: +ed.tmp.y.toFixed(4), w: +ed.tmp.w.toFixed(4), h: +ed.tmp.h.toFixed(4) }; L.push(isT ? Object.assign(newText(), r) : r); ed.sel = L.length - 1; ed.txShown = null; }
   } else { // simple touche : sélectionne la zone touchée
-    ed.sel = -1; for (let i = ed.slots.length - 1; i >= 0; i--) { const s = ed.slots[i]; if (a.x >= s.x && a.x <= s.x + s.w && a.y >= s.y && a.y <= s.y + s.h) { ed.sel = i; break; } }
+    ed.sel = -1; ed.txShown = null; for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; if (a.x >= s.x && a.x <= s.x + s.w && a.y >= s.y && a.y <= s.y + s.h) { ed.sel = i; break; } }
   }
   ed.tmp = null; edDrag = null; drawEd();
 });
-$('tplDelSlot').onclick = () => { if (ed && ed.sel >= 0 && ed.sel < ed.slots.length) { ed.slots.splice(ed.sel, 1); ed.sel = -1; drawEd(); } else toast('Touche d\'abord une zone'); };
-$('tplClear').onclick = () => { if (ed) { ed.slots = []; ed.sel = -1; drawEd(); } };
+$('tplDelSlot').onclick = () => { if (ed && ed.sel >= 0 && ed.sel < act().length) { act().splice(ed.sel, 1); ed.sel = -1; ed.txShown = null; drawEd(); } else toast('Touche d\'abord une zone'); };
+$('tplClear').onclick = () => { if (ed) { act().length = 0; ed.sel = -1; ed.txShown = null; drawEd(); } };
 $('tplDetect').onclick = () => {
-  if (!ed) return; const d = detectSlots(ed.img);
+  if (!ed) return; if (ed.mode === 't') return toast('Passe en « Zones photo » pour détecter les trous');
+  const d = detectSlots(ed.img);
   if (d.slots.length) { ed.slots = d.slots; $('tplOver').checked = true; ed.sel = -1; drawEd(); toast(`${d.slots.length} zone(s) détectée(s)`); }
   else toast('Aucune zone transparente trouvée : dessine-les à la main');
 };
 $('tplCancel').onclick = () => { $('tplEd').style.display = 'none'; ed = null; };
 $('tplSave').onclick = async () => {
   if (!ed) return;
-  await api(`/api/admin/templates/${ed.t.id}`, { method: 'POST', body: JSON.stringify({ name: $('tplName').value, overlay: $('tplOver').checked, slots: ed.slots, w: ed.img.naturalWidth, h: ed.img.naturalHeight }) });
+  await api(`/api/admin/templates/${ed.t.id}`, { method: 'POST', body: JSON.stringify({ name: $('tplName').value, overlay: $('tplOver').checked, slots: ed.slots, texts: ed.texts, w: ed.img.naturalWidth, h: ed.img.naturalHeight }) });
   $('tplEd').style.display = 'none'; ed = null; toast('Cadre enregistré ✓'); loadTpls();
 };
 

@@ -139,6 +139,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('sauvegarde : numerotee dans l\'ordre d\'envoi, sans miniatures', bp.length > 0 && bp.every((f) => /^\d+\.(png|jpg|webp)$/.test(f)) && bp.includes('1.png') && bp.includes('2.png'), bp);
     check('etat sauvegarde', bf.some((f) => /state\.json$/.test(f)), bf);
 
+    console.log('Cadres fournis et zones de texte');
+    r = await admin('GET', '/api/admin/frames');
+    check('cadres fournis : 13 listes, aucun installe', r.json.frames.length === 13 && r.json.frames.every((f) => !f.installed), r.json.frames.length);
+    r = await admin('POST', '/api/admin/frames/install', {});
+    check('cadres fournis : 13 installes', r.json.added === 13, r.json);
+    r = await admin('POST', '/api/admin/frames/install', {});
+    check('cadres fournis : pas de doublon a la 2e installation', r.json.added === 0, r.json);
+    r = await req('GET', '/api/templates');
+    const dv = r.json.templates.find((t) => t.name === 'Dolce Vita');
+    check('cadre Dolce Vita : 3 photos et 3 textes', dv && dv.slots.length === 3 && dv.texts.length === 3 && dv.texts.some((t) => t.kind === 'name') && dv.texts.some((t) => t.kind === 'date'), dv && [dv.slots.length, dv.texts.length]);
+    r = await req('GET', '/templates/' + dv.url.split('/').pop(), { raw: true });
+    check('cadre Dolce Vita : image servie (PNG)', r.status === 200 && r.buf.slice(1, 4).toString() === 'PNG', r.status);
+    r = await admin('POST', '/api/admin/templates/' + dv.id, { texts: [{ x: 0.1, y: 0.1, w: 0.5, h: 0.1, text: 'Hello <b>', label: 'Test', kind: 'bidon', font: 'zzz', color: 'rouge', edit: false }, { x: 2, y: 2, w: 0, h: 0 }] });
+    check('zones de texte : valeurs nettoyees', r.json.template.texts.length === 1 && r.json.template.texts[0].kind === 'text' && r.json.template.texts[0].font === 'sans' && r.json.template.texts[0].color === '#ffffff' && r.json.template.texts[0].edit === false && !/[<>]/.test(r.json.template.texts[0].text), JSON.stringify(r.json.template && r.json.template.texts));
+
     console.log('Fond personnalise (theme Riviera)');
     r = await admin('POST', '/api/admin/bg', Buffer.from('pas une image'));
     check('fond : fichier non image refuse', r.status === 415, r.status);
