@@ -36,6 +36,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     let r = await admin('POST', '/api/admin/settings', { allowReactions: true, allowMessages: true, moderation: true, backupDir: BACKUP });
     check('reglages enregistres', r.status === 200, r.json);
     check('sauvegarde configuree', r.json && r.json.backup, r.json);
+    await admin('POST', '/api/admin/settings', { qrPos: 'bl' });
+    r = await req('GET', '/api/photos');
+    check('position du QR enregistree (bl)', r.json && r.json.settings && r.json.settings.qrPos === 'bl', r.json && r.json.settings && r.json.settings.qrPos);
+    await admin('POST', '/api/admin/settings', { qrPos: 'nimporte' });
+    r = await req('GET', '/api/photos');
+    check('position du QR invalide ignoree', r.json && r.json.settings && r.json.settings.qrPos === 'bl', r.json && r.json.settings && r.json.settings.qrPos);
+    await admin('POST', '/api/admin/settings', { qrPos: 'br' });
 
     console.log('Envoi + miniature');
     r = await req('POST', '/api/upload', { body: Buffer.concat([FAKEJPG, PNG]), headers: { 'x-thumb': String(FAKEJPG.length), 'x-guest': 'invite0001' } });

@@ -1,9 +1,9 @@
 {
-  "build": 25,
-  "version": "2.9",
-  "notes": "Administration en onglets, compteur de tirages sur le telephone",
+  "build": 26,
+  "version": "2.9.1",
+  "notes": "Position du QR code reglable (bas droite, bas gauche, haut droite)",
   "files": {
-    "LISEZ-MOI.md": "1a88885479198cba6b6b898185704e808a9ed4425724a038fc9f261a1b36ed6f",
+    "LISEZ-MOI.md": "5e5cf38737d4bf73ca89992e2610f5fab2a929ca318aa7e5446b7f28216dc390",
     "frames/bounce.png": "c940f2e686387f53d512e11f9daefea540d79d983e507cff31da2449c4d311cd",
     "frames/comic.png": "644e38791e41d0ac4bee1cee6120bff1d18cab2ec525d7055e26dbe8497f2ad7",
     "frames/dolce.png": "10b6704ca707048b0f4fd0870815c8faa71b683c441d8cff4bb04da8070f4415",
@@ -18,14 +18,14 @@
     "frames/riviera.png": "ccf55613c50090330c1c818fa9710ea5fe2f1780f6430b5b6c91b90aede0a10c",
     "frames/slideshow.png": "bd5058074d3fe63d268c623de0d269bc13f6052e64557df7cc05033aa81dbef6",
     "frames/space.png": "84b7b16a996ff6272e93f83a263cac95e92ba7fac8d30096c3edf8f5078c918f",
-    "public/admin.html": "4d40f88f7e80f10348fd19cd4229a8dcee5e5d0f5edf02d5dbfb6a89c3b8c338",
+    "public/admin.html": "6f21b2dc72090e8d527024c3964e6587db21b6232da9471f8a28e5a926b9d4ea",
     "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
     "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "07b4b258311184ec82acfb6c4d35dd21471255f679ed7061bb6d6dcb019b1c4a",
-    "public/wall.html": "92d4cb19bdd44063060b8ef601577ea5e254868b3fbd3ba2f5b7bcc71bed5603",
-    "server.js": "0d063125cba80fd084ddc76e906d10b4f87d6c3587eb3a0b2d33855a899bf7bd",
-    "tests/smoke.js": "5759ba1a183f432cc02e33ccbeb9da307a0f4398900bb1497170c64a76b1f425",
+    "public/wall.html": "0cb966caaf3bb69b6144c64ae09f8263e93f24e6a073072294591e8d92fa8dce",
+    "server.js": "d23cc5b35388f4afa133eb86f0aa518f833277ddccd66661cc5c9a68afb37998",
+    "tests/smoke.js": "a51e55438fc3ad90e62d41e02ef6768aef75a02bcbaf5b2a8a8a51b995f36063",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }
