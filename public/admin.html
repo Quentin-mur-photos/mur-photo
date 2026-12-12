@@ -11,8 +11,17 @@
   header { background: linear-gradient(90deg, var(--p2), var(--p)); color:#fff; padding: 14px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
   header h1 { margin:0; font-size:1.2rem; flex:1; }
   header a { color:#fff; font-weight:600; text-decoration:none; background:rgba(255,255,255,.2); padding:8px 12px; border-radius:10px; font-size:.9rem; }
-  main { max-width: 1100px; margin: 0 auto; padding: 16px; display:grid; gap:16px; grid-template-columns: 1fr; }
-  @media (min-width: 900px) { main { grid-template-columns: 340px 1fr; align-items:start; } }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 90px; }
+  .nav { position: sticky; top: 0; z-index: 30; background: #f4f1fb; display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px; border-bottom: 1px solid var(--line); justify-content: center; }
+  .nav button { flex: none; border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 9px 16px; font-size: .95rem; font-weight: 700; cursor: pointer; color: var(--ink); }
+  .nav button.on { background: var(--p); border-color: var(--p); color: #fff; }
+  .nav .n { background: var(--err); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: .75rem; margin-left: 6px; }
+  .panel { display: none; gap: 16px; }
+  .panel.on { display: grid; grid-template-columns: 1fr; align-items: start; }
+  .panel .col { display: grid; gap: 16px; }
+  @media (min-width: 900px) { .panel.two.on { grid-template-columns: 1fr 1fr; } }
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(244,241,251,.96); border-top: 1px solid var(--line); padding: 10px 16px; display: none; justify-content: center; }
+  .savebar .big { margin: 0; max-width: 420px; }
   .card { background:#fff; border-radius:16px; padding:16px; box-shadow: 0 2px 10px rgba(40,10,90,.08); }
   h2 { margin:0 0 12px; font-size:1.05rem; }
   label { display:block; font-size:.85rem; font-weight:600; margin: 12px 0 5px; }
@@ -98,10 +107,35 @@
   <a id="exp" href="#">⬇ Exporter les photos (ZIP)</a>
 </header>
 
+<nav class="nav" id="nav">
+  <button data-p="photos" class="on">📸 Photos<span class="n" id="navPending" style="display:none">0</span></button>
+  <button data-p="wall">🎨 Mur</button>
+  <button data-p="anim">🎬 Animations</button>
+  <button data-p="guests">👥 Invités</button>
+  <button data-p="print">🖨️ Impression</button>
+  <button data-p="frames">🖼️ Cadres</button>
+  <button data-p="system">⚙️ Système</button>
+</nav>
 <main>
-  <section class="card" id="settingsCard">
-    <h2>Réglages</h2>
+  <div class="panel on" data-p="photos">
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button data-s="pending" class="on">À valider<span class="n" id="n-pending">0</span></button>
+      <button data-s="approved">Sur le mur<span class="n" id="n-approved">0</span></button>
+      <button data-s="rejected">Refusées<span class="n" id="n-rejected">0</span></button>
+    </div>
+    <button class="big soft" id="approveAll" style="margin:0 0 12px">✓ Tout valider</button>
+    <div class="grid" id="list"></div>
+  </section>
+  <section class="card" id="msgCard" style="display:none">
+    <h2>💬 Messages des invités</h2>
+    <div id="msgList"></div>
+  </section>
+  </div>
 
+  <div class="panel two" data-p="wall">
+    <section class="card" id="settingsCard">
+      <h2>🎨 Apparence</h2>
     <label>Titre du mur</label>
     <input type="text" id="title" maxlength="80">
     <label>Sous-titre</label>
@@ -132,26 +166,43 @@
 
     <div class="row"><span>⚡ Fluidité du mur <small class="hint">(si ça saccade : « Économe »)</small></span><select id="fxQuality" style="width:auto;max-width:60%"><option value="high">Maximale (plus d'animations)</option><option value="normal">Normale</option><option value="low">Économe (PC peu puissant)</option></select></div>
     <div class="row"><span>🎄 Guirlande du thème Noël</span><select id="garland" style="width:auto;max-width:60%"><option value="mix">Variée (change toute seule)</option><option value="twinkle">Scintillement</option><option value="chase">Chenillard</option><option value="fade">Respiration douce</option><option value="steady">Fixe</option></select></div>
-    <div class="row"><span>Valider les photos avant affichage</span><span class="sw"><input type="checkbox" id="moderation"><i></i></span></div>
+    </section>
+    <div class="col">
+      <section class="card">
+        <h2>📺 Affichage sur le mur</h2>
     <div class="row"><span>Afficher le QR code sur le mur</span><span class="sw"><input type="checkbox" id="showQR"><i></i></span></div>
     <label>Taille du QR code : <span id="qrsz"></span> %</label>
     <input type="range" id="qrSize" min="50" max="250" step="10">
     <div class="row"><span>Afficher le lien sous le QR code</span><span class="sw"><input type="checkbox" id="qrShowUrl"><i></i></span></div>
-    <div class="row"><span>Autocollants sur la photo (couronne, lunettes…)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
-    <div class="row"><span>🎥 Autoriser les vidéos <small class="hint">(10 s max)</small></span><span class="sw"><input type="checkbox" id="allowVideo"><i></i></span></div>
-    <div class="row"><span>✨ Accessoires sur les photos <small class="hint">(chapeaux, lunettes… ajoutés depuis le téléphone)</small></span><span class="sw"><input type="checkbox" id="allowDecor"><i></i></span></div>
     <div class="row"><span>🔁 Rejouer les vidéos à chaque tour <small class="hint">(sinon : une seule lecture)</small></span><span class="sw"><input type="checkbox" id="videoReplay"><i></i></span></div>
     <div class="row"><span>🔊 Son des vidéos sur le mur</span><span class="sw"><input type="checkbox" id="videoSound"><i></i></span></div>
     <div class="row"><span>Afficher les prénoms</span><span class="sw"><input type="checkbox" id="showNames"><i></i></span></div>
 
-    <label>Adresse donnée aux invités <small class="hint">(dans le QR code)</small></label>
-    <select id="addr"></select>
-    <input type="text" id="publicUrl" placeholder="http://192.168.137.1:3000" style="margin-top:8px;display:none">
+      </section>
+      <section class="card">
+        <h2>🎵 Musique de fond</h2>
+    <div class="row"><span>Jouer de la musique sur le mur</span><span class="sw"><input type="checkbox" id="music"><i></i></span></div>
+    <label>Volume : <span id="mvv"></span> %</label>
+    <input type="range" id="musicVolume" min="0" max="100" step="5">
+    <div id="trkList"></div>
+    <label class="big soft" for="musicAdd" style="display:block;text-align:center;cursor:pointer">➕ Ajouter des morceaux (MP3, OGG, WAV, M4A)</label>
+    <input type="file" id="musicAdd" accept="audio/*,.mp3,.ogg,.wav,.m4a,.aac" multiple style="display:none">
+    <div class="mini">Le navigateur du mur peut demander un clic avant de lancer le son : un double-clic pour le plein écran suffit.</div>
 
-    <label>Code PIN d'administration <small class="hint">(pour y accéder depuis un téléphone)</small></label>
-    <input type="text" id="pin" maxlength="12">
+      </section>
+      <section class="card">
+        <h2>🔁 Changer de thème automatiquement</h2>
+    <div class="row"><span>Faire défiler les thèmes choisis</span><span class="sw"><input type="checkbox" id="themeAuto"><i></i></span></div>
+    <label>Changer toutes les <span id="tav"></span> min</label>
+    <input type="range" id="themeAutoMinutes" min="1" max="30" step="1">
+    <div class="checks" id="autoThemes" style="margin-top:8px"></div>
 
-    <hr class="sep">
+      </section>
+    </div>
+  </div>
+
+  <div class="panel" data-p="anim">
+    <section class="card">
     <h2 style="margin-top:16px">🎬 Animation d'arrivée d'une photo</h2>
 
     <label>Effet de fête</label>
@@ -204,70 +255,39 @@
 
     <button class="big soft" id="preview">▶ Tester sur le mur</button>
 
-    <button class="big prim" id="save">Enregistrer les réglages</button>
-  </section>
+    </section>
+  </div>
 
-  <section class="card">
-    <div class="tabs" id="tabs">
-      <button data-s="pending" class="on">À valider<span class="n" id="n-pending">0</span></button>
-      <button data-s="approved">Sur le mur<span class="n" id="n-approved">0</span></button>
-      <button data-s="rejected">Refusées<span class="n" id="n-rejected">0</span></button>
-    </div>
-    <button class="big soft" id="approveAll" style="margin:0 0 12px">✓ Tout valider</button>
-    <div class="grid" id="list"></div>
-  </section>
-
-  <section class="card" id="moreCard" style="grid-column:1/-1">
-    <div class="warnbox" id="pinWarn" style="display:none">⚠️ Le code PIN est encore « 1234 ». Change-le dans « Code PIN d'administration » ci-dessus : tant qu'il n'est pas changé, l'administration est refusée depuis un téléphone et en mode Internet.</div>
-
-    <h2>👥 Invités</h2>
-    <div class="row"><span>❤️ Galerie et réactions sur téléphone</span><span class="sw"><input type="checkbox" id="allowReactions"><i></i></span></div>
-    <div class="row"><span>💬 Messages des invités sur le mur</span><span class="sw"><input type="checkbox" id="allowMessages"><i></i></span></div>
-    <div class="row"><span>📥 Album téléchargeable par les invités <small class="hint">(à ouvrir après la fête)</small></span><span class="sw"><input type="checkbox" id="galleryOpen"><i></i></span></div>
+  <div class="panel two" data-p="guests">
+    <section class="card">
+      <h2>📥 Envoi des photos</h2>
+    <div class="row"><span>Valider les photos avant affichage</span><span class="sw"><input type="checkbox" id="moderation"><i></i></span></div>
+    <div class="row"><span>Autocollants sur la photo (couronne, lunettes…)</span><span class="sw"><input type="checkbox" id="fun"><i></i></span></div>
+    <div class="row"><span>🎥 Autoriser les vidéos <small class="hint">(10 s max)</small></span><span class="sw"><input type="checkbox" id="allowVideo"><i></i></span></div>
+    <div class="row"><span>✨ Accessoires sur les photos <small class="hint">(chapeaux, lunettes… ajoutés depuis le téléphone)</small></span><span class="sw"><input type="checkbox" id="allowDecor"><i></i></span></div>
     <label>Code de l'événement <small class="hint">(facultatif : il est dans le QR code, les invités n'ont rien à saisir)</small></label>
     <input type="text" id="eventCode" maxlength="20" placeholder="Ex : anniv2026">
     <label>Photos maximum par personne <small class="hint">(0 = illimité)</small></label>
     <input type="number" id="maxPerGuest" min="0" max="50" step="1">
+    <label>Adresse donnée aux invités <small class="hint">(dans le QR code)</small></label>
+    <select id="addr"></select>
+    <input type="text" id="publicUrl" placeholder="http://192.168.137.1:3000" style="margin-top:8px;display:none">
+
     <div class="btnrow">
       <button onclick="window.open('/qr','_blank')">🖨️ Page QR à imprimer</button>
       <button onclick="window.open('/album','_blank')">📥 Voir l'album des invités</button>
     </div>
+    </section>
+    <section class="card">
+      <h2>💬 Galerie, messages et album</h2>
+    <div class="row"><span>❤️ Galerie et réactions sur téléphone</span><span class="sw"><input type="checkbox" id="allowReactions"><i></i></span></div>
+    <div class="row"><span>💬 Messages des invités sur le mur</span><span class="sw"><input type="checkbox" id="allowMessages"><i></i></span></div>
+    <div class="row"><span>📥 Album téléchargeable par les invités <small class="hint">(à ouvrir après la fête)</small></span><span class="sw"><input type="checkbox" id="galleryOpen"><i></i></span></div>
+    </section>
+  </div>
 
-    <hr class="sep">
-    <h2 style="margin-top:16px">🎵 Musique de fond</h2>
-    <div class="row"><span>Jouer de la musique sur le mur</span><span class="sw"><input type="checkbox" id="music"><i></i></span></div>
-    <label>Volume : <span id="mvv"></span> %</label>
-    <input type="range" id="musicVolume" min="0" max="100" step="5">
-    <div id="trkList"></div>
-    <label class="big soft" for="musicAdd" style="display:block;text-align:center;cursor:pointer">➕ Ajouter des morceaux (MP3, OGG, WAV, M4A)</label>
-    <input type="file" id="musicAdd" accept="audio/*,.mp3,.ogg,.wav,.m4a,.aac" multiple style="display:none">
-    <div class="mini">Le navigateur du mur peut demander un clic avant de lancer le son : un double-clic pour le plein écran suffit.</div>
-
-    <hr class="sep">
-    <h2 style="margin-top:16px">🔁 Changer de thème automatiquement</h2>
-    <div class="row"><span>Faire défiler les thèmes choisis</span><span class="sw"><input type="checkbox" id="themeAuto"><i></i></span></div>
-    <label>Changer toutes les <span id="tav"></span> min</label>
-    <input type="range" id="themeAutoMinutes" min="1" max="30" step="1">
-    <div class="checks" id="autoThemes" style="margin-top:8px"></div>
-
-    <hr class="sep">
-    <h2 style="margin-top:16px">🛡️ Fiabilité et sauvegarde</h2>
-    <div class="row"><span>Empêcher la mise en veille de l'ordinateur <small class="hint">(Windows)</small></span><span class="sw"><input type="checkbox" id="keepAwake"><i></i></span></div>
-    <label>Dossier de sauvegarde <small class="hint">(clé USB ou autre disque : chaque photo y est copiée)</small></label>
-    <input type="text" id="backupDir" placeholder="Ex : E:\Sauvegarde-mur-photo">
-    <div class="mini" id="backupSt"></div>
-
-    <button class="big prim" id="save2">Enregistrer les réglages</button>
-
-    <h2 style="margin-top:16px">♻️ Remise à zéro</h2>
-    <div class="mini">Pour repartir à neuf avant un nouvel événement. Le dossier de sauvegarde n'est jamais touché.</div>
-    <div class="row"><span>Titre et sous-titre du mur</span><span class="sw"><input type="checkbox" id="rzTitle" checked><i></i></span></div>
-    <div class="row"><span>Toutes les photos et vidéos</span><span class="sw"><input type="checkbox" id="rzPhotos" checked><i></i></span></div>
-    <div class="row"><span>Messages des invités</span><span class="sw"><input type="checkbox" id="rzMsgs" checked><i></i></span></div>
-    <button class="big" id="resetAll" style="background:#c0392b;color:#fff">♻️ Réinitialiser</button>
-  </section>
-
-  <section class="card" id="printCard" style="grid-column:1/-1">
+  <div class="panel" data-p="print">
+  <section class="card" id="printCard">
     <h2>🖨️ Impression des souvenirs <small class="hint">(imprimante photo, papier 10×15)</small></h2>
     <div class="row"><span>Autoriser les invités à imprimer leurs photos <small class="hint">(bouton 🖨️ dans la galerie du téléphone)</small></span><span class="sw"><input type="checkbox" id="printEnabled"><i></i></span></div>
     <div class="row"><span>Imprimer sans validation <small class="hint">(sinon tu valides chaque demande plus bas)</small></span><span class="sw"><input type="checkbox" id="printAuto"><i></i></span></div>
@@ -285,15 +305,12 @@
       <button class="soft" id="printApproveAll">✓ Tout valider</button>
     </div>
     <div id="printList"></div>
-    <button class="big prim" id="save3">Enregistrer les réglages</button>
-  </section>
 
-  <section class="card" id="msgCard" style="grid-column:1/-1;display:none">
-    <h2>💬 Messages des invités</h2>
-    <div id="msgList"></div>
   </section>
+  </div>
 
-  <section class="card" id="tplCard" style="grid-column:1/-1">
+  <div class="panel" data-p="frames">
+  <section class="card" id="tplCard">
     <h2>🖼️ Cadres photo (templates)</h2>
     <div class="mini" style="margin-top:-6px;margin-bottom:10px">Ajoute des cadres : les invités en choisissent un sur leur téléphone, y placent 2 ou 3 photos, et le résultat arrive sur le mur. Idéal : une image <b>PNG avec des trous transparents</b> (les zones sont alors détectées toutes seules). Une image normale marche aussi : tu dessines les zones à la main.</div>
     <button class="big prim" id="frInstall" type="button" style="margin-top:0">📦 Installer les cadres des thèmes</button>
@@ -302,7 +319,35 @@
     <input type="file" id="tplAdd" accept="image/png,image/jpeg,image/webp" style="display:none">
     <div class="tplgrid" id="tplList"></div>
   </section>
+  </div>
+
+  <div class="panel two" data-p="system">
+    <section class="card" id="moreCard">
+    <div class="warnbox" id="pinWarn" style="display:none">⚠️ Le code PIN est encore « 1234 ». Change-le dans « Code PIN d'administration » ci-dessus : tant qu'il n'est pas changé, l'administration est refusée depuis un téléphone et en mode Internet.</div>
+      <h2>🔒 Sécurité</h2>
+    <label>Code PIN d'administration <small class="hint">(pour y accéder depuis un téléphone)</small></label>
+    <input type="text" id="pin" maxlength="12">
+
+    </section>
+    <section class="card">
+      <h2>🛡️ Fiabilité et sauvegarde</h2>
+    <div class="row"><span>Empêcher la mise en veille de l'ordinateur <small class="hint">(Windows)</small></span><span class="sw"><input type="checkbox" id="keepAwake"><i></i></span></div>
+    <label>Dossier de sauvegarde <small class="hint">(clé USB ou autre disque : chaque photo y est copiée)</small></label>
+    <input type="text" id="backupDir" placeholder="Ex : E:\Sauvegarde-mur-photo">
+    <div class="mini" id="backupSt"></div>
+
+    </section>
+    <section class="card">
+      <h2>♻️ Remise à zéro</h2>
+    <div class="mini">Pour repartir à neuf avant un nouvel événement. Le dossier de sauvegarde n'est jamais touché.</div>
+    <div class="row"><span>Titre et sous-titre du mur</span><span class="sw"><input type="checkbox" id="rzTitle" checked><i></i></span></div>
+    <div class="row"><span>Toutes les photos et vidéos</span><span class="sw"><input type="checkbox" id="rzPhotos" checked><i></i></span></div>
+    <div class="row"><span>Messages des invités</span><span class="sw"><input type="checkbox" id="rzMsgs" checked><i></i></span></div>
+    <button class="big" id="resetAll" style="background:#c0392b;color:#fff">♻️ Réinitialiser</button>
+    </section>
+  </div>
 </main>
+<div class="savebar" id="savebar"><button class="big prim" id="save">💾 Enregistrer les réglages</button></div>
 
 <div class="modal" id="tplEd"><div class="mbox">
   <h2>🖼️ Modifier le cadre</h2>
@@ -507,12 +552,23 @@ async function doSave() {
     toast('Réglages enregistrés ✓'); return true;
   } catch (_) { return false; }
 }
-$('save').onclick = doSave; $('save2').onclick = doSave; $('save3').onclick = doSave;
+$('save').onclick = doSave;
+// onglets de l'administration
+function showPanel(p) {
+  document.querySelectorAll('.panel').forEach((e) => e.classList.toggle('on', e.dataset.p === p));
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+  $('savebar').style.display = ['photos', 'frames'].includes(p) ? 'none' : 'flex';
+  try { localStorage.setItem('adminTab', p); } catch (_) {}
+  scrollTo(0, 0);
+}
+document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => showPanel(b.dataset.p); });
+{ let t = 'photos'; try { t = localStorage.getItem('adminTab') || 'photos'; } catch (_) {} showPanel(document.querySelector(`.panel[data-p="${t}"]`) ? t : 'photos'); }
 
 function render() {
   const by = { pending: [], approved: [], rejected: [] };
   data.photos.forEach((p) => by[p.status]?.push(p));
   for (const k in by) $('n-' + k).textContent = by[k].length;
+  $('navPending').textContent = by.pending.length; $('navPending').style.display = by.pending.length ? '' : 'none';
   document.title = (by.pending.length ? `(${by.pending.length}) ` : '') + 'Administration – Mur photo';
   $('approveAll').style.display = by.pending.length ? 'block' : 'none';
   const list = $('list'); list.innerHTML = '';

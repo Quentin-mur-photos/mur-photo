@@ -35,6 +35,9 @@
   .msg { margin-top:14px; padding: 12px 14px; border-radius: 12px; font-weight:600; display:none; }
   .msg.ok { display:block; background:#e5f8ed; color:#0e7a3f; }
   .msg.err { display:block; background:#fde7ea; color:#a3243a; }
+  #printBadge { display:none; margin:0 0 6px; padding:10px 14px; border-radius:14px; background:#e8f8ee; color:#116b36; font-weight:800; font-size:.95rem; align-items:center; gap:10px; }
+  #printBadge.out { background:#f1eef9; color:#7a7391; }
+  #printBadge .pips { letter-spacing:3px; font-size:1.05rem; }
   .modes { display:none; gap:8px; margin-top:18px; flex-wrap:wrap; }
   .modes button { flex:1 1 30%; padding:12px 6px; border:2px solid #e6e1f2; background:#faf9fd; border-radius:14px; font-weight:800; font-size:.95rem; color:var(--ink); cursor:pointer; }
   .modes button.on { border-color: var(--bg2); background:#efe9ff; color: var(--bg2); }
@@ -103,6 +106,7 @@
   <p class="sub" id="subtitle">Elles s'afficheront sur le grand écran !</p>
 
   <div class="card">
+    <div id="printBadge" role="status"></div>
     <label for="name">Ton prénom <small>(affiché avec la photo)</small></label>
     <input id="name" type="text" maxlength="30" placeholder="Ex : Léa" autocomplete="given-name">
 
@@ -490,7 +494,26 @@ $('mFrame').onclick = () => setMode('frame');
 $('mVideo').onclick = () => setMode('video');
 $('mGallery').onclick = () => setMode('gallery');
 $('mMsg').onclick = () => setMode('msg');
+// Compteur de tirages : combien d'impressions il reste à cet invité
+async function refreshPrintBadge() {
+  const b = $('printBadge');
+  if (!cfg.allowPrint) { b.style.display = 'none'; return; }
+  try {
+    const st = await (await fetch('/api/print-status', { cache: 'no-store', headers: GH() })).json();
+    if (!st.enabled) { b.style.display = 'none'; return; }
+    b.style.display = 'flex'; b.classList.remove('out');
+    if (st.max) {
+      const left = Math.max(0, st.max - st.used);
+      b.classList.toggle('out', left === 0);
+      const pips = st.max <= 12 ? '<span class="pips">' + '●'.repeat(left) + '○'.repeat(st.max - left) + '</span>' : '';
+      b.innerHTML = `<span>🖨️</span><span style="flex:1">${left ? `Il te reste <b>${left}</b> tirage${left > 1 ? 's' : ''} sur ${st.max}` : 'Tu as utilisé tous tes tirages'}</span>${pips}`;
+    } else b.innerHTML = '<span>🖨️</span><span>Tu peux faire imprimer tes photos</span>';
+  } catch (_) {}
+}
+setInterval(() => { if (!document.hidden) refreshPrintBadge(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshPrintBadge(); });
 function updateModes() {
+  refreshPrintBadge();
   $('mFrame').style.display = TPLS.length ? '' : 'none';
   $('mVideo').style.display = allowVideo ? '' : 'none';
   $('mGallery').style.display = (cfg.allowReactions || cfg.allowPrint) ? '' : 'none';
@@ -901,7 +924,7 @@ $('lbPrint').onclick = async () => {
     if (!r.ok) { m.textContent = j.error || 'Impossible pour le moment.'; b.disabled = r.status === 429 || r.status === 409; return; }
     if (navigator.vibrate) navigator.vibrate(30);
     m.textContent = (j.status === 'pending' ? 'Demande envoyée ! Ta photo sera imprimée dès validation 🖨️' : 'Impression lancée ! Va chercher ton tirage 🖨️✨') + (j.left !== null && j.left !== undefined ? ` (il te reste ${j.left} impression${j.left > 1 ? 's' : ''})` : '');
-    b.disabled = j.left === 0;
+    b.disabled = j.left === 0; refreshPrintBadge();
   } catch (_) { m.textContent = 'Connexion perdue. Réessaie.'; b.disabled = false; }
 };
 $('lbX').onclick = () => { $('lb').style.display = 'none'; lbPhoto = null; };
