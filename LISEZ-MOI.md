@@ -70,6 +70,16 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 - **Code PIN** : tant qu'il vaut `1234`, l'administration est refusée depuis un téléphone ou en mode Internet. Après 6 erreurs de PIN, l'accès est bloqué 10 minutes.
 - **Raccourcis** : `creer-raccourcis.bat` ajoute « Mur photo » et « Mur photo (Internet) » sur le Bureau.
 
+## Compteur de téléchargements et galerie en ligne
+
+Dans l'administration, onglet **👥 Invités** :
+
+- **📊 Téléchargements** : nombre de personnes venues voir l'album, de personnes ayant téléchargé, de photos téléchargées, de ZIP téléchargés, et les photos les plus téléchargées. Ne compte que les visites qui passent par ce PC (adresse du mode Internet ou Wi-Fi local), pas tes propres aperçus. Les personnes sont comptées sans garder leur adresse (simple empreinte).
+- **🌐 Galerie en ligne** : « ✨ Générer la galerie » crée un petit site complet (dossier `data/galerie-en-ligne`) : grille de photos et vidéos, visionneuse, diaporama plein écran, favoris ❤️ (gardés sur le téléphone), filtre par prénom, mode « au hasard », livre d'or des messages et téléchargement des originaux par lots de ZIP. 4 styles : Fête, Dolce Vita, Noël, Sobre.
+- **Mise en ligne gratuite** : glisse le dossier sur https://app.netlify.com/drop (ou Cloudflare Pages, « Direct Upload »), puis colle l'adresse obtenue dans le champ prévu : elle devient le QR code de la page « QR à imprimer ». Toute personne qui a l'adresse peut voir les photos : envoie-la en message privé.
+- Quand tu actives « Album téléchargeable », la galerie est aussi préparée automatiquement, et elle est disponible depuis le PC à l'adresse `/galerie` (avec le compteur de téléchargements) tant que le logiciel tourne.
+- Regénère la galerie si tu valides ou retires des photos après coup.
+
 ## QR code et accès des invités
 - **Page à imprimer** : `http://localhost:3000/qr` (bouton dans l'administration) affiche un grand QR code prêt à imprimer.
 - **Code de l'événement** (facultatif) : il est ajouté dans le QR code, les invités n'ont rien à saisir, mais quelqu'un qui n'a que l'adresse du site ne peut pas envoyer de photo.

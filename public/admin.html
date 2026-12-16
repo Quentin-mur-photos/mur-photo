@@ -83,6 +83,9 @@
   .modal { position:fixed; inset:0; background:rgba(36,27,58,.8); display:none; align-items:flex-start; justify-content:center; z-index:97; padding:16px; overflow:auto; }
   .modal .mbox { background:#fff; border-radius:18px; padding:18px; width:min(760px,100%); }
   #tplCv { width:100%; display:block; border-radius:10px; touch-action:none; cursor:crosshair; margin-top:10px; background:#eee; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin:6px 0 10px; }
+  .tile { background:#f4f0fb; border-radius:12px; padding:10px 12px; text-align:center; } .tile b { display:block; font-size:1.7rem; color:var(--brand,#7b4bff); line-height:1.1; } .tile span { font-size:.8rem; color:#6b6483; }
+  .topw { display:flex; gap:8px; overflow-x:auto; padding:2px 0 10px; } .topw div { flex:none; width:84px; text-align:center; font-size:.75rem; } .topw img { width:84px; height:84px; object-fit:cover; border-radius:10px; display:block; } .topw b { color:#7b4bff; }
   .btnrow { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .btnrow button { flex:1; min-width:140px; border:0; border-radius:10px; padding:10px; font-weight:700; cursor:pointer; background:#ece8f6; color:var(--ink); }
   .chk { display:flex; gap:8px; align-items:center; font-weight:600; margin-top:12px; font-size:.88rem; }
@@ -285,6 +288,35 @@
     <div class="row"><span>💬 Messages des invités sur le mur</span><span class="sw"><input type="checkbox" id="allowMessages"><i></i></span></div>
     <div class="row"><span>📥 Album téléchargeable par les invités <small class="hint">(à ouvrir après la fête)</small></span><span class="sw"><input type="checkbox" id="galleryOpen"><i></i></span></div>
     </section>
+    <section class="card" id="statCard">
+      <h2>📊 Téléchargements <small class="hint">(album et galerie servis par ce PC)</small></h2>
+      <div class="tiles" id="statTiles"></div>
+      <div id="statTop"></div>
+      <small class="hint">Ne compte que les visites qui passent par ce PC (adresse du mode Internet, ou Wi-Fi local), sans tes propres aperçus. Une galerie publiée chez un hébergeur garde ses statistiques chez lui.</small>
+      <div class="btnrow"><button onclick="loadStats()">🔄 Actualiser</button><button onclick="resetStats()">🗑 Remettre à zéro</button></div>
+    </section>
+    <section class="card" id="galCard">
+      <h2>🌐 Galerie en ligne <small class="hint">(souvenirs à revoir après la fête)</small></h2>
+      <label>Titre de la galerie <small class="hint">(vide = titre du mur)</small></label>
+      <input type="text" id="galTitle" maxlength="80" placeholder="Les 30 ans de Mélanie">
+      <label>Petit message d'accueil</label>
+      <input type="text" id="galIntro" maxlength="400" placeholder="Merci d'avoir fait de cette soirée un moment inoubliable !">
+      <label>Style</label>
+      <select id="galStyle"><option value="party">🎉 Fête (rose et violet)</option><option value="dolce">🍋 Dolce Vita (bleu et citron)</option><option value="noel">🎄 Noël (vert et rouge)</option><option value="sobre">🌙 Sobre (sombre)</option></select>
+      <div class="btnrow"><button id="galGo" style="background:linear-gradient(90deg,#7b4bff,#ff2d95);color:#fff">✨ Générer la galerie</button><button id="galView">👁 Aperçu</button><button id="galOpen">📂 Ouvrir le dossier</button></div>
+      <div id="galState" class="hint" style="margin-top:8px"></div>
+      <label>Adresse de la galerie une fois publiée <small class="hint">(sert au QR code de la page « QR à imprimer »)</small></label>
+      <input type="text" id="galUrl" maxlength="300" placeholder="https://ma-galerie.netlify.app">
+      <details style="margin-top:10px"><summary><b>Comment la mettre en ligne gratuitement ?</b></summary>
+        <ol style="line-height:1.6;margin:8px 0 0 18px;padding:0">
+          <li>Clique sur « ✨ Générer la galerie », puis « 📂 Ouvrir le dossier ».</li>
+          <li>Va sur <b>app.netlify.com/drop</b> (sans compte, ou avec un compte gratuit) et glisse le dossier dans la page.</li>
+          <li>Netlify te donne une adresse du type <b>https://xxxx.netlify.app</b>. Colle-la dans le champ ci-dessus, enregistre, et envoie-la aux invités.</li>
+        </ol>
+        <p class="hint" style="margin-top:8px">🔒 Toute personne qui a l'adresse peut voir les photos : envoie-la en message privé ou dans un groupe, pas en public. Pour la retirer, supprime le site chez l'hébergeur. Autre solution gratuite : Cloudflare Pages (« Direct Upload »).</p>
+        <p class="hint">Tant que l'album est ouvert (réglage plus haut), la galerie est aussi disponible depuis ton PC à l'adresse <b>/galerie</b>, avec le compteur de téléchargements. Elle est préparée automatiquement quand tu ouvres l'album.</p>
+      </details>
+    </section>
   </div>
 
   <div class="panel" data-p="print">
@@ -419,6 +451,7 @@ async function refresh() {
   showBg(data.settings.bgFile);
   $('pinWarn').style.display = data.settings.pin === '1234' ? '' : 'none';
   showBackup(data.backup);
+  paintStats(data.stats);
   render(); renderMsgs(); renderPrints();
 }
 
@@ -429,7 +462,7 @@ function fillSettings() {
   $('title').value = s.title; $('subtitle').value = s.subtitle;
   $('interval').value = s.interval; $('ivl').textContent = s.interval;
   $('moderation').checked = s.moderation; $('showQR').checked = s.showQR; $('qrSize').value = s.qrSize || 100; $('qrsz').textContent = s.qrSize || 100; $('qrShowUrl').checked = s.qrShowUrl !== false; $('qrPos').value = s.qrPos || 'br'; $('showNames').checked = s.showNames; $('fun').checked = s.fun !== false; $('allowVideo').checked = !!s.allowVideo; $('videoSound').checked = s.videoSound !== false; $('videoReplay').checked = !!s.videoReplay; $('allowDecor').checked = s.allowDecor !== false; $('garland').value = s.garland || 'mix'; $('fxQuality').value = s.fxQuality || 'normal'; showBg(s.bgFile);
-  $('allowReactions').checked = s.allowReactions !== false; $('allowMessages').checked = !!s.allowMessages; $('galleryOpen').checked = !!s.galleryOpen;
+  $('allowReactions').checked = s.allowReactions !== false; $('allowMessages').checked = !!s.allowMessages; $('galleryOpen').checked = !!s.galleryOpen; $('galTitle').value = s.galleryTitle || ''; $('galIntro').value = s.galleryIntro || ''; $('galStyle').value = s.galleryStyle || 'party'; $('galUrl').value = s.galleryUrl || '';
   $('eventCode').value = s.eventCode || ''; $('maxPerGuest').value = s.maxPerGuest || 0;
   $('music').checked = !!s.music; $('musicVolume').value = s.musicVolume ?? 40; $('mvv').textContent = $('musicVolume').value;
   $('themeAuto').checked = !!s.themeAuto; $('themeAutoMinutes').value = s.themeAutoMinutes || 5; $('tav').textContent = $('themeAutoMinutes').value;
@@ -457,6 +490,33 @@ function fillSettings() {
 const markTheme = () => document.querySelectorAll('#themes button').forEach((b) => b.classList.toggle('on', b.dataset.t === theme));
 $('themes').onclick = (e) => { const b = e.target.closest('button'); if (b) { theme = b.dataset.t; markTheme(); } };
 $('interval').oninput = () => { $('ivl').textContent = $('interval').value; };
+function paintStats(st) {
+  if (!st) return;
+  const T = (n, l) => '<div class="tile"><b>' + n + '</b><span>' + l + '</span></div>';
+  $('statTiles').innerHTML = T(st.visitors, '👀 personnes venues voir') + T(st.downloaders, '⬇ personnes ayant téléchargé') + T(st.photos, '🖼 photos téléchargées') + T(st.zip, '📦 ZIP téléchargés');
+  const top = $('statTop'); top.innerHTML = '';
+  if (st.top && st.top.length) {
+    const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Les plus téléchargées'; top.append(h);
+    const w = document.createElement('div'); w.className = 'topw';
+    st.top.forEach((x) => { const d = document.createElement('div'); const i = document.createElement('img'); i.src = x.thumb; i.alt = ''; const b = document.createElement('b'); b.textContent = '⬇ ' + x.n; const n = document.createElement('div'); n.textContent = '#' + x.seq + (x.name ? ' ' + x.name : ''); d.append(i, b, n); w.append(d); });
+    top.append(w);
+  }
+  const e = st.export;
+  $('galState').textContent = e ? '✓ Galerie générée le ' + new Date(e.ts).toLocaleString('fr-FR') + ' : ' + e.count + ' élément' + (e.count > 1 ? 's' : '') + ' (' + (e.bytes / 1048576).toFixed(0) + ' Mo)' + (e.big ? ' · ⚠ ' + e.big + ' fichier(s) de plus de 25 Mo (refusés par Cloudflare Pages, acceptés par Netlify)' : '') : 'Pas encore générée. Regénère-la si tu valides ou retires des photos.';
+}
+async function loadStats() { try { const d = await api('/api/admin/photos'); data = d; paintStats(d.stats); toast('Compteurs mis à jour'); } catch (err) { if (err.message !== 'PIN') toast('Échec : ' + err.message); } }
+async function resetStats() { if (!confirm('Remettre les compteurs de téléchargements à zéro ?')) return; try { await api('/api/admin/stats/reset', { method: 'POST', body: '{}' }); refresh(); toast('Compteurs remis à zéro'); } catch (err) { if (err.message !== 'PIN') toast('Échec : ' + err.message); } }
+$('galGo').onclick = async () => {
+  $('galGo').disabled = true; $('galState').textContent = 'Génération en cours…';
+  try {
+    const r = await api('/api/admin/gallery/export', { method: 'POST', body: JSON.stringify({ title: $('galTitle').value, intro: $('galIntro').value, style: $('galStyle').value }) });
+    if (r.error) throw new Error(r.error);
+    toast('Galerie générée'); await refresh();
+  } catch (err) { if (err.message !== 'PIN') { $('galState').textContent = 'Échec : ' + err.message; toast('Échec de la génération'); } }
+  $('galGo').disabled = false;
+};
+$('galView').onclick = () => window.open('/galerie/' + (PIN && !/^(localhost|127\.)/.test(location.hostname) ? '?pin=' + encodeURIComponent(PIN) : ''), '_blank');
+$('galOpen').onclick = async () => { try { const r = await api('/api/admin/gallery/open', { method: 'POST', body: '{}' }); if (!r.ok) alert('Le dossier de la galerie se trouve ici :\n' + r.dir); } catch (err) { if (err.message !== 'PIN') toast('Échec : ' + err.message); } };
 $('resetAll').onclick = async () => {
   const t = $('rzTitle').checked, p = $('rzPhotos').checked, m = $('rzMsgs').checked;
   if (!t && !p && !m) return toast('Coche au moins un élément');
@@ -538,7 +598,7 @@ async function doSave() {
     heroSeconds: Number($('heroSeconds').value), heroBadge: $('heroBadge').value, heroBadgeText: $('heroBadgeText').value,
     stickers: $('stickers').value, hats: $('hats').value,
     heroEntries: Array.from(document.querySelectorAll('#entries input:checked')).map((c) => c.value),
-    allowReactions: $('allowReactions').checked, allowMessages: $('allowMessages').checked, galleryOpen: $('galleryOpen').checked,
+    allowReactions: $('allowReactions').checked, allowMessages: $('allowMessages').checked, galleryOpen: $('galleryOpen').checked, galleryUrl: $('galUrl').value.trim(),
     eventCode: $('eventCode').value, maxPerGuest: Number($('maxPerGuest').value) || 0,
     music: $('music').checked, musicVolume: Number($('musicVolume').value), themeAuto: $('themeAuto').checked, themeAutoMinutes: Number($('themeAutoMinutes').value),
     themeAutoList: Array.from(document.querySelectorAll('#autoThemes input:checked')).map((c) => c.value),

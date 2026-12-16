@@ -1,9 +1,9 @@
 {
-  "build": 26,
-  "version": "2.9.1",
-  "notes": "Position du QR code reglable (bas droite, bas gauche, haut droite)",
+  "build": 27,
+  "version": "2.10",
+  "notes": "Compteur de telechargements et galerie en ligne exportable",
   "files": {
-    "LISEZ-MOI.md": "5e5cf38737d4bf73ca89992e2610f5fab2a929ca318aa7e5446b7f28216dc390",
+    "LISEZ-MOI.md": "a44643a81b2505e87ed30bb366673f2a47d1e7fd98fb068d1d6f148782acd1b8",
     "frames/bounce.png": "c940f2e686387f53d512e11f9daefea540d79d983e507cff31da2449c4d311cd",
     "frames/comic.png": "644e38791e41d0ac4bee1cee6120bff1d18cab2ec525d7055e26dbe8497f2ad7",
     "frames/dolce.png": "10b6704ca707048b0f4fd0870815c8faa71b683c441d8cff4bb04da8070f4415",
@@ -18,14 +18,15 @@
     "frames/riviera.png": "ccf55613c50090330c1c818fa9710ea5fe2f1780f6430b5b6c91b90aede0a10c",
     "frames/slideshow.png": "bd5058074d3fe63d268c623de0d269bc13f6052e64557df7cc05033aa81dbef6",
     "frames/space.png": "84b7b16a996ff6272e93f83a263cac95e92ba7fac8d30096c3edf8f5078c918f",
-    "public/admin.html": "6f21b2dc72090e8d527024c3964e6587db21b6232da9471f8a28e5a926b9d4ea",
-    "public/album.html": "2b280f33b4ab01ee73bcee783668daa0d3d7493ab93c2050c17cb44b9a151ba5",
-    "public/qr.html": "f14255c1d2e76c2ca61691aaf2fa43a22e4771b4f1ae9e7c5f3a667fab7620d9",
+    "public/admin.html": "f38bb22bd0e70abd92a7143f3e2776919810d19a4b1f8a04398f3c307cd7b90d",
+    "public/album.html": "4e0557c63b5bd8aeaecf36a8ff4f27cb77d94dec151b2b6cdc5abd92a954086e",
+    "public/galerie-modele.html": "49b38bbebd36551f68b93a7f4622bd822f1140b3b0e89480b75b7e8e550977df",
+    "public/qr.html": "dedda431ffb30bc1c52ad943034a0919d2e882c590e92fa34148fbe23101b8ce",
     "public/qr.js": "f42d7cb267b5015fd02d6231b64d0a1db273497f5f5913c0fd30fc1c9710a234",
     "public/upload.html": "07b4b258311184ec82acfb6c4d35dd21471255f679ed7061bb6d6dcb019b1c4a",
     "public/wall.html": "0cb966caaf3bb69b6144c64ae09f8263e93f24e6a073072294591e8d92fa8dce",
-    "server.js": "d23cc5b35388f4afa133eb86f0aa518f833277ddccd66661cc5c9a68afb37998",
-    "tests/smoke.js": "a51e55438fc3ad90e62d41e02ef6768aef75a02bcbaf5b2a8a8a51b995f36063",
+    "server.js": "b35eda73e064406f451769e2ebe15a6f3e27109f9574883774f9f85c12186d29",
+    "tests/smoke.js": "ea0d7b1b1ef1c5d3572c645ff533b49bac8fc0419d25c273d71357d004a16fcc",
     "update.js": "ce56e29d0728ecae1938cf41c4cf476490670b11ffaed4789daa4462501f1cf4"
   }
 }

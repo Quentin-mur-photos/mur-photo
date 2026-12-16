@@ -42,7 +42,7 @@ const q = code ? '?c=' + encodeURIComponent(code) : '';
     const im = document.createElement('img'); im.loading = 'lazy'; im.src = p.thumb || p.url; c.append(im);
     if (p.video) { const v = document.createElement('div'); v.className = 'vb'; v.textContent = '▶ Vidéo'; c.append(v); }
     if (p.name) { const n = document.createElement('div'); n.className = 'nm'; n.textContent = p.name; c.append(n); }
-    const a = document.createElement('a'); a.href = p.video || p.url; a.download = ''; a.textContent = '⬇ Enregistrer'; c.append(a);
+    const a = document.createElement('a'); a.href = p.video || p.url; a.download = ''; a.textContent = '⬇ Enregistrer'; a.onclick = () => { try { navigator.sendBeacon('/api/stat', JSON.stringify({ t: 'dl', id: p.id })); } catch (_) {} }; c.append(a);
     g.append(c);
   });
   box.append(g);

@@ -34,7 +34,12 @@
   document.title = 'QR code – ' + (cfg.title || 'Mur photo');
   QR.drawQR(document.getElementById('c1'), info.guestUrl, 520);
   document.getElementById('u1').textContent = info.url.replace(/^https?:\/\//, '');
-  if (cfg.galleryOpen) {
+  if (cfg.galleryUrl) {
+    document.getElementById('albumCard').style.display = '';
+    document.querySelector('#albumCard .step').textContent = '🌐 Retrouve toutes les photos en ligne';
+    QR.drawQR(document.getElementById('c2'), cfg.galleryUrl, 520);
+    document.getElementById('u2').textContent = cfg.galleryUrl.replace(/^https?:\/\//, '');
+  } else if (cfg.galleryOpen) {
     document.getElementById('albumCard').style.display = '';
     QR.drawQR(document.getElementById('c2'), info.albumUrl, 520);
     document.getElementById('u2').textContent = info.albumUrl.replace(/^https?:\/\//, '').replace(/\?c=.*/, '');

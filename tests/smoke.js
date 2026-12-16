@@ -28,7 +28,7 @@ const admin = (m, p, body, h = {}) => req(m, p, { body, headers: h });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, MURPHOTO_PRINT_DRY: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA, MURPHOTO_PRINT_DRY: '1', MURPHOTO_STATS_LOCAL: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = ''; srv.stdout.on('data', (d) => log += d); srv.stderr.on('data', (d) => log += d);
   for (let i = 0; i < 40; i++) { try { await req('GET', '/api/info'); break; } catch (e) { await sleep(250); } }
   try {
@@ -100,6 +100,51 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check('album avec code', r.status === 200 && Array.isArray(r.json.photos || r.json) , r.json);
     r = await req('GET', '/api/album.zip?c=FETE2026', { raw: true });
     check('album ZIP', r.status === 200 && r.buf.slice(0, 2).toString() === 'PK', r.status);
+
+    console.log('Compteurs et galerie en ligne');
+    r = await admin('GET', '/api/admin/photos');
+    const appr = (r.json.photos || []).find((x) => x.status === 'approved');
+    check('une photo validee existe pour les tests', !!appr, (r.json.photos || []).map((x) => x.status));
+    const s0 = r.json.stats;
+    check('stats presentes (vue album comptee)', s0 && s0.views >= 1 && s0.zip >= 1, s0);
+    await req('POST', '/api/stat', { body: Buffer.from(JSON.stringify({ t: 'dl', id: appr.id })), headers: { 'user-agent': 'TelA' } });
+    await req('POST', '/api/stat', { body: Buffer.from(JSON.stringify({ t: 'dl', id: appr.id })), headers: { 'user-agent': 'TelB' } });
+    await req('POST', '/api/stat', { body: Buffer.from(JSON.stringify({ t: 'dl', id: 'inconnu' })), headers: { 'user-agent': 'TelA' } });
+    await req('POST', '/api/stat', { body: Buffer.from(JSON.stringify({ t: 'zip' })), headers: { 'user-agent': 'TelC' } });
+    r = await admin('GET', '/api/admin/photos');
+    const s1 = r.json.stats;
+    check('2 telechargements de photo comptes (id inconnu ignore)', s1.photos === s0.photos + 2, [s0.photos, s1.photos]);
+    check('ZIP compte', s1.zip === s0.zip + 1, [s0.zip, s1.zip]);
+    check('personnes distinctes comptees', s1.downloaders >= 3 && s1.visitors >= 3, s1);
+    check('top des photos', s1.top.length >= 1 && s1.top[0].n === 2, s1.top);
+    r = await admin('POST', '/api/admin/gallery/export', { title: 'Soiree test', intro: 'Merci <b>a tous</b>', style: 'dolce' });
+    check('galerie generee', r.status === 200 && r.json.ok && r.json.count >= 1, r.json);
+    r = await req('GET', '/galerie/', { raw: true });
+    const html = r.buf.toString();
+    check('page de galerie servie (apercu local)', r.status === 200 && html.includes('"title":"Soiree test"') && html.includes('"style":"dolce"'), r.status);
+    check('donnees echappees (pas de balise injectee)', !html.includes('<b>a tous</b>') && html.includes('\\u003cb>'), 'echappement');
+    const gi = JSON.parse(html.match(/window\.GALERIE = (\{.*\});<\/script>/)[1]);
+    check('galerie : elements et fichiers', gi.items.length === r.json?.count || gi.items.length >= 1, gi.items.length);
+    r = await req('GET', '/galerie/' + gi.items[0].f, { raw: true });
+    check('photo de la galerie servie', r.status === 200 && r.buf.length > 0, r.status);
+    r = await req('GET', '/galerie/' + gi.items[0].t, { raw: true });
+    check('miniature de la galerie servie', r.status === 200, r.status);
+    r = await req('GET', '/galerie/%2e%2e%2fstate.json', { raw: true });
+    check('sortie du dossier galerie refusee', r.status === 404, r.status);
+    const remoteG = { 'x-forwarded-for': '203.0.113.9' };
+    r = await req('GET', '/galerie/', { raw: true, headers: remoteG });
+    check('galerie a distance sans code refusee', r.status === 403, r.status);
+    r = await req('GET', '/galerie/?c=FETE2026', { raw: true, headers: remoteG });
+    check('galerie a distance avec code', r.status === 200 && r.buf.toString().includes('Soiree test'), r.status);
+    r = await admin('POST', '/api/admin/stats/reset', {});
+    r = await admin('GET', '/api/admin/photos');
+    check('remise a zero des compteurs', r.json.stats.photos === 0 && r.json.stats.visitors === 0 && r.json.stats.zip === 0, r.json.stats);
+    await admin('POST', '/api/admin/settings', { galleryUrl: 'javascript:alert(1)' });
+    r = await req('GET', '/api/config');
+    check('adresse de galerie invalide ignoree', r.json.galleryUrl === '', r.json.galleryUrl);
+    await admin('POST', '/api/admin/settings', { galleryUrl: 'https://ma-galerie.netlify.app' });
+    r = await req('GET', '/api/config');
+    check('adresse de galerie valide gardee', r.json.galleryUrl === 'https://ma-galerie.netlify.app', r.json.galleryUrl);
     await admin('POST', '/api/admin/settings', { eventCode: '' });
 
     console.log('Impression (mode essai, sans imprimante)');

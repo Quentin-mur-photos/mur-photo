@@ -15,6 +15,7 @@ const TPL = path.join(DATA, 'templates');
 const MUSIC = path.join(DATA, 'music');
 const BG = path.join(DATA, 'bg');
 const STATE_FILE = path.join(DATA, 'state.json');
+const GALERIE = path.join(DATA, 'galerie-en-ligne');
 const MAX_UPLOAD = 15 * 1024 * 1024;
 const MAX_VIDEO = 60 * 1024 * 1024;
 const VIDEO_MAX_S = 10;
@@ -62,6 +63,10 @@ const DEFAULTS = {
   allowReactions: true,
   allowMessages: false,
   galleryOpen: false,
+  galleryTitle: '',
+  galleryIntro: '',
+  galleryStyle: 'party',
+  galleryUrl: '',
   music: false,
   musicVolume: 40,
   themeAuto: false,
@@ -77,7 +82,7 @@ const DEFAULTS = {
   printBanner: '',
 };
 
-let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [], prints: [], nextSeq: 1 };
+let state = { settings: { ...DEFAULTS }, photos: [], templates: [], messages: [], prints: [], nextSeq: 1, stats: { views: 0, zip: 0, dl: 0, files: {}, people: {}, export: null } };
 try {
   const saved = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
   state.settings = { ...DEFAULTS, ...(saved.settings || {}) };
@@ -86,6 +91,7 @@ try {
   state.messages = Array.isArray(saved.messages) ? saved.messages : [];
   state.prints = Array.isArray(saved.prints) ? saved.prints : [];
   state.nextSeq = Number(saved.nextSeq) || 1;
+  if (saved.stats && typeof saved.stats === 'object') state.stats = { views: 0, zip: 0, dl: 0, files: {}, people: {}, export: null, ...saved.stats };
 } catch (_) { /* premier lancement */ }
 // Une impression interrompue par un arrêt du logiciel n'est pas relancée toute seule (risque de doublon)
 state.prints.forEach((j) => { if (j.status === 'printing') { j.status = 'failed'; j.err = 'Interrompue (le logiciel a été arrêté)'; } });
@@ -425,6 +431,74 @@ function makeZip(files) {
   return Buffer.concat([...parts, cd, end]);
 }
 
+
+// ---------- Statistiques de téléchargement (visites qui passent par ce PC) ----------
+function recordStat(req, t, id) {
+  if (isLocal(req) && !process.env.MURPHOTO_STATS_LOCAL) return;      // l'aperçu de l'organisateur ne compte pas
+  const st = state.stats;
+  const key = crypto.createHash('sha1').update(clientIp(req) + '|' + String(req.headers['user-agent'] || '') + '|mur').digest('hex').slice(0, 10);
+  if (!st.people[key]) { if (Object.keys(st.people).length >= 5000) return; st.people[key] = { first: Date.now(), v: 0, d: 0 }; }
+  const me = st.people[key];
+  if (t === 'view') { st.views++; me.v++; }
+  else if (t === 'zip') { st.zip++; me.d++; }
+  else if (t === 'dl') {
+    if (!state.photos.some((x) => x.id === id)) return;
+    st.dl++; me.d++; st.files[id] = (st.files[id] || 0) + 1;
+  } else return;
+  save();
+}
+function statsSummary() {
+  const st = state.stats, people = Object.values(st.people);
+  const top = Object.entries(st.files).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => {
+    const ph = state.photos.find((x) => x.id === id);
+    return ph ? { id, n, seq: ph.seq, name: ph.name || '', thumb: `/photos/${ph.thumb || ph.file}` } : null;
+  }).filter(Boolean);
+  return { views: st.views, visitors: people.length, downloaders: people.filter((x) => x.d > 0).length, photos: st.dl, zip: st.zip, top, export: st.export || null };
+}
+
+// ---------- Galerie en ligne : un petit site statique (dossier à publier) ----------
+function exportGallery() {
+  const st = state.settings;
+  const list = state.photos.filter((x) => x.status === 'approved').sort((a, b) => (a.seq || 0) - (b.seq || 0));
+  fs.rmSync(GALERIE, { recursive: true, force: true });
+  fs.mkdirSync(path.join(GALERIE, 'p'), { recursive: true });
+  fs.mkdirSync(path.join(GALERIE, 't'), { recursive: true });
+  const items = []; let bytes = 0, big = 0, videos = 0;
+  for (const x of list) {
+    const main = x.video || x.file;
+    try {
+      const size = fs.statSync(path.join(PHOTOS, main)).size;
+      fs.copyFileSync(path.join(PHOTOS, main), path.join(GALERIE, 'p', main));
+      if (x.video && x.file) fs.copyFileSync(path.join(PHOTOS, x.file), path.join(GALERIE, 'p', x.file));
+      let t = 'p/' + x.file;
+      if (x.thumb) { try { fs.copyFileSync(path.join(PHOTOS, x.thumb), path.join(GALERIE, 't', x.thumb)); t = 't/' + x.thumb; } catch (_) {} }
+      bytes += size; if (size > 25 * 1048576) big++; if (x.video) videos++;
+      items.push({ id: x.id, s: x.seq, n: st.showNames ? (x.name || '') : '', c: x.caption || '', t, f: 'p/' + x.file, v: x.video ? 'p/' + x.video : '', z: size });
+    } catch (_) { /* fichier manquant : ignoré */ }
+  }
+  const msgs = state.messages.filter((m) => m.status === 'approved').map((m) => ({ n: st.showNames ? (m.name || '') : '', t: m.text }));
+  const data = {
+    id: crypto.createHash('sha1').update(String(st.title) + (list[0] ? list[0].ts : '')).digest('hex').slice(0, 8),
+    title: st.galleryTitle || st.title || 'Galerie photo',
+    intro: st.galleryIntro || '', style: st.galleryStyle || 'party', items, msgs,
+  };
+  const tpl = fs.readFileSync(path.join(PUB, 'galerie-modele.html'), 'utf8');
+  const jsonData = JSON.stringify(data).replace(/</g, '\\u003c').split(String.fromCharCode(0x2028)).join('\\u2028').split(String.fromCharCode(0x2029)).join('\\u2029');
+  fs.writeFileSync(path.join(GALERIE, 'index.html'), tpl.replace('/*__DATA__*/null', () => jsonData));
+  fs.writeFileSync(path.join(GALERIE, 'LISEZ-MOI.txt'), [
+    'GALERIE EN LIGNE – ' + data.title, '',
+    'Ce dossier est un petit site web complet : index.html + les photos (p/ et t/).',
+    'Pour le mettre en ligne gratuitement :',
+    '  1. Va sur https://app.netlify.com/drop',
+    '  2. Glisse tout ce dossier dans la page.',
+    '  3. Copie l\'adresse obtenue (ex. https://xxxx.netlify.app) et envoie-la aux invités.',
+    '', 'Toute personne qui a l\'adresse peut voir les photos : envoie-la en message privé, pas en public.',
+    'Autre possibilité gratuite : Cloudflare Pages (« Direct Upload »). Fichiers de plus de 25 Mo : ' + big + '.', ''].join('\r\n'));
+  const info = { ts: Date.now(), count: items.length, videos, bytes, big, dir: GALERIE };
+  state.stats.export = info; save();
+  return info;
+}
+
 // ---------- Réglages ----------
 
 // ---------- Impression (imprimante photo, ex. DNP DS620, papier 10x15) ----------
@@ -535,6 +609,7 @@ setTimeout(printNext, 1500);
 
 function applySettings(input) {
   const s = state.settings;
+  const wasOpen = !!s.galleryOpen;
   const str = (k, max) => { if (typeof input[k] === 'string') s[k] = input[k].trim().slice(0, max); };
   const bool = (k) => { if (typeof input[k] === 'boolean') s[k] = input[k]; };
   str('title', 80); str('subtitle', 120); str('publicUrl', 200);
@@ -561,6 +636,11 @@ function applySettings(input) {
   oneOf('garland', ['mix', 'twinkle', 'chase', 'fade', 'steady']);
   oneOf('fxQuality', ['high', 'normal', 'low']);
   oneOf('qrPos', ['br', 'bl', 'tr']);
+  oneOf('galleryStyle', ['party', 'dolce', 'noel', 'sobre']);
+  str('galleryTitle', 80); str('galleryIntro', 400);
+  if (typeof input.galleryUrl === 'string') s.galleryUrl = /^https?:\/\/[^\s<>"']{3,280}$/i.test(input.galleryUrl.trim()) ? input.galleryUrl.trim() : '';
+  // Ouverture de l'album = la fête est finie : on prépare aussi la galerie en ligne
+  if (!wasOpen && s.galleryOpen) setImmediate(() => { try { exportGallery(); } catch (e) { console.error('Galerie :', e.message); } });
   oneOf('heroEffect', ['mix', 'confetti', 'emoji', 'rain', 'hearts', 'snow', 'fireworks', 'none']);
   oneOf('heroExit', ['fly', 'fade', 'shrink', 'spin', 'drop', 'up', 'random']);
   oneOf('heroBadge', ['funny', 'simple', 'custom', 'none']);
@@ -587,13 +667,25 @@ const server = http.createServer(async (req, res) => {
       if (p === '/admin') return sendFile(res, path.join(PUB, 'admin.html'));
       if (p === '/qr') return sendFile(res, path.join(PUB, 'qr.html'));
       if (p === '/album') return sendFile(res, path.join(PUB, 'album.html'));
+      if (p === '/galerie') { res.writeHead(302, { Location: '/galerie/' + url.search }); return res.end(); }
+      if (p.startsWith('/galerie/')) {
+        const mine = isLocal(req) || isAdmin(req, url);
+        if (!mine && !state.settings.galleryOpen) return json(res, { error: 'La galerie n\'est pas encore ouverte.' }, 403);
+        const rel = p.slice(9) || 'index.html';
+        if (rel === 'index.html' && !mine && !guestOk(req, url)) return badCode(res);
+        const file = path.normalize(path.join(GALERIE, rel));
+        if (!file.startsWith(GALERIE + path.sep)) { res.writeHead(404); return res.end('Introuvable'); }
+        if (rel === 'index.html' && !fs.existsSync(file)) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('La galerie n\'a pas encore été générée.'); }
+        if (/\.(mp4|mov|webm)$/i.test(file)) return sendRanged(req, res, file);
+        return sendFile(res, file, { 'Cache-Control': rel === 'index.html' ? 'no-store' : 'public, max-age=3600' });
+      }
 
       if (p.startsWith('/music/')) return sendRanged(req, res, path.join(MUSIC, path.basename(p)));
       if (p === '/api/music') return json(res, { files: musicFiles().map((f) => ({ file: f, name: f.replace(/^[0-9a-f]+-/, '').replace(/\.[^.]+$/, '') })) });
       if (p === '/api/messages') return json(res, { messages: state.messages.filter((m) => m.status === 'approved').slice(-100).map(publicMessage) });
       if (p === '/api/config') {
         const st = state.settings;
-        return json(res, { title: st.title, requiresCode: !!String(st.eventCode || '').trim(), allowVideo: !!st.allowVideo, allowReactions: !!st.allowReactions, allowMessages: !!st.allowMessages, galleryOpen: !!st.galleryOpen, maxPerGuest: st.maxPerGuest || 0, allowPrint: !!st.printEnabled, allowDecor: st.allowDecor !== false, printMax: st.printMax || 0 });
+        return json(res, { title: st.title, requiresCode: !!String(st.eventCode || '').trim(), allowVideo: !!st.allowVideo, allowReactions: !!st.allowReactions, allowMessages: !!st.allowMessages, galleryUrl: st.galleryUrl || '', galleryOpen: !!st.galleryOpen, maxPerGuest: st.maxPerGuest || 0, allowPrint: !!st.printEnabled, allowDecor: st.allowDecor !== false, printMax: st.printMax || 0 });
       }
       if (p === '/api/print-status') {
         const gid = guestId(req), st = state.settings;
@@ -613,7 +705,8 @@ const server = http.createServer(async (req, res) => {
         if (!state.settings.galleryOpen) return json(res, { error: 'L\'album n\'est pas encore ouvert.' }, 403);
         if (!guestOk(req, url)) return badCode(res);
         const list = state.photos.filter((x) => x.status === 'approved').sort((a, b) => a.ts - b.ts);
-        if (p === '/api/album') return json(res, { title: state.settings.title, photos: list.map(publicPhoto) });
+        if (p === '/api/album') { recordStat(req, 'view'); return json(res, { title: state.settings.title, photos: list.map(publicPhoto) }); }
+        recordStat(req, 'zip');
         const files = list.flatMap((x) => {
           try { const f = x.video || x.file; return [{ name: `${x.seq}_${(x.name || 'invite').replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 30) || 'invite'}${path.extname(f)}`, data: fs.readFileSync(path.join(PHOTOS, f)) }]; } catch (_) { return []; }
         });
@@ -661,7 +754,7 @@ const server = http.createServer(async (req, res) => {
         if (!isAdmin(req, url)) return deny(req, res);
         const all = state.photos.slice().sort((a, b) => b.ts - a.ts)
           .map((x) => ({ id: x.id, url: `/photos/${x.file}`, thumb: x.thumb ? `/photos/${x.thumb}` : undefined, video: x.video ? `/photos/${x.video}` : undefined, name: x.name, caption: x.caption, ts: x.ts, status: x.status, reacts: x.reacts }));
-        return json(res, { settings: state.settings, photos: all, messages: state.messages.slice().sort((a, b) => b.ts - a.ts), prints: state.prints.slice().sort((a, b) => b.ts - a.ts).slice(0, 80).map((j) => { const ph = state.photos.find((x) => x.id === j.photoId) || {}; return { id: j.id, status: j.status, label: printLabel(j), err: j.err, ts: j.ts, name: ph.name || '', thumb: ph.thumb ? `/photos/${ph.thumb}` : (ph.file ? `/photos/${ph.file}` : ''), seq: ph.seq, guest: j.guest === 'admin' ? 'Essai' : '' }; }), backup: backupStatus, info: { version: appVersion(), url: baseUrl(), guestUrl: guestUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
+        return json(res, { settings: state.settings, photos: all, messages: state.messages.slice().sort((a, b) => b.ts - a.ts), prints: state.prints.slice().sort((a, b) => b.ts - a.ts).slice(0, 80).map((j) => { const ph = state.photos.find((x) => x.id === j.photoId) || {}; return { id: j.id, status: j.status, label: printLabel(j), err: j.err, ts: j.ts, name: ph.name || '', thumb: ph.thumb ? `/photos/${ph.thumb}` : (ph.file ? `/photos/${ph.file}` : ''), seq: ph.seq, guest: j.guest === 'admin' ? 'Essai' : '' }; }), backup: backupStatus, stats: statsSummary(), info: { version: appVersion(), url: baseUrl(), guestUrl: guestUrl(), addresses: lanAddresses().map((ip) => `http://${ip}:${PORT}`) } });
       }
 
       if (p === '/api/admin/export') {
@@ -724,6 +817,12 @@ const server = http.createServer(async (req, res) => {
         return json(res, { ok: true, status: job.status, left: st.printMax ? Math.max(0, st.printMax - printCount(gid)) : null });
       }
 
+      if (p === '/api/stat') {
+        if (!limit('st' + clientIp(req), 120, 60000)) {
+          try { const b = JSON.parse((await readBody(req, 600)).toString() || '{}'); recordStat(req, String(b.t || ''), String(b.id || '')); } catch (_) {}
+        }
+        res.writeHead(204); return res.end();
+      }
       if (p === '/api/react') {
         if (!state.settings.allowReactions) return json(res, { error: 'Réactions désactivées.' }, 403);
         if (!guestOk(req, url)) return badCode(res);
@@ -917,6 +1016,20 @@ const server = http.createServer(async (req, res) => {
         }
 
         // Remise à zéro : titre/sous-titre, photos et vidéos, messages des invités (la sauvegarde n'est pas touchée)
+        if (p === '/api/admin/stats/reset') {
+          state.stats = { ...state.stats, views: 0, zip: 0, dl: 0, files: {}, people: {} }; save();
+          return json(res, { ok: true });
+        }
+        if (p === '/api/admin/gallery/export') {
+          const b = JSON.parse((await readBody(req, 8192)).toString() || '{}');
+          applySettings({ galleryTitle: b.title, galleryIntro: b.intro, galleryStyle: b.style });
+          try { const info = exportGallery(); broadcast('settings'); return json(res, { ok: true, ...info }); }
+          catch (e) { return json(res, { error: 'Échec : ' + e.message }, 500); }
+        }
+        if (p === '/api/admin/gallery/open') {
+          if (process.platform === 'win32' && fs.existsSync(GALERIE)) { try { require('child_process').execFile('explorer.exe', [GALERIE], () => {}); return json(res, { ok: true, dir: GALERIE }); } catch (_) {} }
+          return json(res, { ok: false, dir: GALERIE });
+        }
         if (p === '/api/admin/reset') {
           const b = JSON.parse((await readBody(req, 4096)).toString() || '{}');
           if (b.title) { state.settings.title = ''; state.settings.subtitle = ''; }
