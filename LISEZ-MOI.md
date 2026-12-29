@@ -70,6 +70,10 @@ Une vidéo suit la même modération que les photos. Sur le mur, elle apparaît 
 - **Code PIN** : tant qu'il vaut `1234`, l'administration est refusée depuis un téléphone ou en mode Internet. Après 6 erreurs de PIN, l'accès est bloqué 10 minutes.
 - **Raccourcis** : `creer-raccourcis.bat` ajoute « Mur photo » et « Mur photo (Internet) » sur le Bureau.
 
+## Sur Mac
+
+Une version pour macOS est incluse : voir **LISEZ-MOI-MAC.md** (lanceurs `.command`, impression via CUPS, anti-veille).
+
 ## Compteur de téléchargements et galerie en ligne
 
 Dans l'administration, onglet **👥 Invités** :

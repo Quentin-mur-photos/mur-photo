@@ -6,7 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = path.join(__dirname, '..');
-const BLOCKED_EXT = new Set(['.bat', '.cmd', '.ps1', '.exe', '.dll', '.vbs', '.msi']);
+const BLOCKED_EXT = new Set(['.bat', '.cmd', '.ps1', '.exe', '.dll', '.vbs', '.msi', '.command', '.sh']);
 const SKIP_TOP = new Set(['data', 'backup', 'tools', 'node_modules', '.git']);
 const SKIP_FILE = new Set(['version.json', 'update.json', '.gitignore']);
 

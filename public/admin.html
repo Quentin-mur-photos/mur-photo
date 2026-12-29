@@ -325,7 +325,7 @@
     <div class="row"><span>Autoriser les invités à imprimer leurs photos <small class="hint">(bouton 🖨️ dans la galerie du téléphone)</small></span><span class="sw"><input type="checkbox" id="printEnabled"><i></i></span></div>
     <div class="row"><span>Imprimer sans validation <small class="hint">(sinon tu valides chaque demande plus bas)</small></span><span class="sw"><input type="checkbox" id="printAuto"><i></i></span></div>
     <label>Imprimante</label>
-    <div style="display:flex;gap:8px"><select id="printerName" style="flex:1"><option value="">(imprimante par défaut de Windows)</option></select><button class="soft" id="printerScan" style="flex:none;padding:0 14px">🔍 Détecter</button></div>
+    <div style="display:flex;gap:8px"><select id="printerName" style="flex:1"><option value="">(imprimante par défaut du système)</option></select><button class="soft" id="printerScan" style="flex:none;padding:0 14px">🔍 Détecter</button></div>
     <label>Format du papier <small class="hint">(choisis celui du 10×15 : souvent « 4x6 » ou « 6x4 »)</small></label>
     <select id="printPaper"><option value="">(détecter automatiquement le 10×15)</option></select>
     <label>Tirages maximum par personne <small class="hint">(0 = illimité)</small></label>
@@ -364,7 +364,7 @@
     </section>
     <section class="card">
       <h2>🛡️ Fiabilité et sauvegarde</h2>
-    <div class="row"><span>Empêcher la mise en veille de l'ordinateur <small class="hint">(Windows)</small></span><span class="sw"><input type="checkbox" id="keepAwake"><i></i></span></div>
+    <div class="row"><span>Empêcher la mise en veille de l'ordinateur <small class="hint">(Windows et Mac)</small></span><span class="sw"><input type="checkbox" id="keepAwake"><i></i></span></div>
     <label>Dossier de sauvegarde <small class="hint">(clé USB ou autre disque : chaque photo y est copiée)</small></label>
     <input type="text" id="backupDir" placeholder="Ex : E:\Sauvegarde-mur-photo">
     <div class="mini" id="backupSt"></div>

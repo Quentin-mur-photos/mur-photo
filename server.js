@@ -562,7 +562,7 @@ function writeScript(name, body) {
 }
 function listPrinters(printer, cb) {
   if (PRINT_DRY) return cb(null, { dry: true, default: 'Imprimante de test', printers: ['Imprimante de test', 'DNP DS620 (essai)'], papers: [{ name: '4x6 (10x15 cm)', w: 400, h: 600 }, { name: '5x7', w: 500, h: 700 }] });
-  if (process.platform !== 'win32') return cb(new Error('La liste des imprimantes n\'est disponible que sous Windows.'));
+  if (process.platform !== 'win32') return require('./macprint').list(printer, cb);   // macOS / Linux : CUPS
   const script = writeScript('list-printers.ps1', PS_LIST);
   require('child_process').execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Printer', printer || ''], { timeout: 20000, windowsHide: true }, (e, out, err) => {
     if (e) return cb(new Error((err || e.message).toString().trim().split('\n')[0]));
@@ -589,9 +589,11 @@ function printNext() {
   printBusy = true; job.status = 'printing'; save(); broadcast('prints');
   if (!ph) return done(false, 'Photo introuvable');
   if (PRINT_DRY) return setTimeout(() => done(true), 700);
-  if (process.platform !== 'win32') return done(false, 'L\'impression n\'est disponible que sous Windows.');
-  const script = writeScript('print-photo.ps1', PS_PRINT);
   const st = state.settings;
+  if (process.platform !== 'win32') {   // macOS / Linux : CUPS
+    return require('./macprint').print({ photo: path.join(PHOTOS, ph.file), printer: st.printerName || '', paper: st.printPaper || '', banner: st.printBanner || '' }, (e) => done(!e, e && e.message));
+  }
+  const script = writeScript('print-photo.ps1', PS_PRINT);
   require('child_process').execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Photo', path.join(PHOTOS, ph.file), '-Printer', st.printerName || '', '-Paper', st.printPaper || '', '-Banner', st.printBanner || ''],
     { timeout: 120000, windowsHide: true }, (e, out, err) => {
       if (e) return done(false, (String(err).trim().split('\n')[0] || e.message));
@@ -1027,6 +1029,7 @@ const server = http.createServer(async (req, res) => {
           catch (e) { return json(res, { error: 'Échec : ' + e.message }, 500); }
         }
         if (p === '/api/admin/gallery/open') {
+          if (process.platform === 'darwin' && fs.existsSync(GALERIE)) { try { require('child_process').execFile('open', [GALERIE], () => {}); return json(res, { ok: true, dir: GALERIE }); } catch (_) {} }
           if (process.platform === 'win32' && fs.existsSync(GALERIE)) { try { require('child_process').execFile('explorer.exe', [GALERIE], () => {}); return json(res, { ok: true, dir: GALERIE }); } catch (_) {} }
           return json(res, { ok: false, dir: GALERIE });
         }
@@ -1082,7 +1085,12 @@ process.on('unhandledRejection', (e) => console.error('Promesse rejetée :', e))
 
 // Empêche Windows de mettre l'ordinateur ou l'écran en veille tant que le serveur tourne
 function keepAwake() {
-  if (process.platform !== 'win32' || state.settings.keepAwake === false) return;
+  if (state.settings.keepAwake === false) return;
+  if (process.platform === 'darwin') {   // macOS : « caffeinate » garde le Mac éveillé tant que ce programme tourne
+    try { const c = require('child_process').spawn('caffeinate', ['-dims', '-w', String(process.pid)], { stdio: 'ignore' }); c.on('error', () => {}); c.unref(); console.log('  Mise en veille bloquée tant que le mur tourne.'); } catch (_) {}
+    return;
+  }
+  if (process.platform !== 'win32') return;
   const ps = "Add-Type -Namespace W -Name K -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);'; " +
     `while ($true) { [W.K]::SetThreadExecutionState([uint32]2147483651) | Out-Null; Start-Sleep 30; if (-not (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue)) { break } }`;
   try {

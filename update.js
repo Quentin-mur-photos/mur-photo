@@ -15,7 +15,7 @@ const ROOT = __dirname;
 const CFG = path.join(ROOT, 'update.json');
 const VER = path.join(ROOT, 'version.json');
 const BAK = path.join(ROOT, 'backup');
-const BLOCKED_EXT = new Set(['.bat', '.cmd', '.ps1', '.exe', '.dll', '.vbs', '.msi', '.com', '.scr']);
+const BLOCKED_EXT = new Set(['.bat', '.cmd', '.ps1', '.exe', '.dll', '.vbs', '.msi', '.com', '.scr', '.command', '.sh']);
 const args = process.argv.slice(2);
 const mode = args[0] || '--auto';
 
